@@ -1,0 +1,123 @@
+import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, X } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { t } from "../i18n";
+
+export function Loading({ rows = 3, height = 120 }: { rows?: number; height?: number }) {
+  return (
+    <div className="grid grid-3" aria-busy="true" aria-label={t("common.loading")}>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skeleton" style={{ height }} />
+      ))}
+    </div>
+  );
+}
+
+export function ErrorState({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <div className="state" role="alert">
+      <AlertTriangle size={40} />
+      <p>{t("common.error")}</p>
+      {onRetry && (
+        <button className="btn btn-outline" onClick={onRetry}>
+          {t("common.retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Empty({ text, icon }: { text?: string; icon?: ReactNode }) {
+  return (
+    <div className="state">
+      {icon ?? <Inbox size={40} />}
+      <p>{text ?? t("common.empty")}</p>
+    </div>
+  );
+}
+
+export function Pager({ page, total, limit, onPage }: { page: number; total: number; limit: number; onPage: (p: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / limit));
+  if (pages <= 1) return null;
+  return (
+    <nav className="pager" aria-label="Pagination">
+      <button className="btn btn-outline btn-sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        <ChevronLeft size={16} /> {t("common.prev")}
+      </button>
+      <span className="muted">{t("common.pageOf", { page, pages })}</span>
+      <button className="btn btn-outline btn-sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+        {t("common.next")} <ChevronRight size={16} />
+      </button>
+    </nav>
+  );
+}
+
+export function Modal({ title, onClose, children, footer, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      prev?.focus();
+    };
+  }, [onClose]);
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1} ref={ref}>
+        <div className="modal-head">
+          <h2 id="modal-title">{title}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}>
+            <X size={20} />
+          </button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Soft medical pattern for hero/heading backgrounds (decorative). */
+export function Pattern({ id = "p" }: { id?: string }) {
+  return (
+    <svg className="hero-pattern" aria-hidden="true" width="100%" height="100%">
+      <defs>
+        <pattern id={id} width="120" height="120" patternUnits="userSpaceOnUse">
+          <path d="M54 20h12v14h14v12H66v14H54V46H40V34h14z" fill="none" stroke="#fff" strokeWidth="1.2" />
+          <path d="M0 96h30l6-12 8 24 8-30 6 18h62" fill="none" stroke="#fff" strokeWidth="1.2" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+export function PageHead({ title, sub, crumbs }: { title: string; sub?: string; crumbs?: ReactNode }) {
+  return (
+    <header className="page-head">
+      <Pattern id="ph" />
+      <div className="container">
+        {crumbs && <div className="crumbs">{crumbs}</div>}
+        <h1>{title}</h1>
+        {sub && <p>{sub}</p>}
+      </div>
+    </header>
+  );
+}
+
+export function SectionHead({ eyebrow, title, action }: { eyebrow?: string; title: string; action?: ReactNode }) {
+  return (
+    <div className="section-head">
+      <div>
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+        <h2>{title}</h2>
+        <div className="rule" />
+      </div>
+      {action}
+    </div>
+  );
+}

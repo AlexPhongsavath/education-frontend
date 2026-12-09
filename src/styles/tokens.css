@@ -1,0 +1,143 @@
+/* ---------- Design tokens ----------
+   Academic and calm: a deep brand colour (burgundy by default, set by the school) on a warm cream
+   page, white-ish panels, a muted gold for ornaments only. Serif headings, sans body; Lao and English
+   each get their own Noto face. Light / dark follow the visitor's choice (data-theme) or the OS. */
+:root {
+  --cream-50: #fffdf9;
+  --cream-100: #fbf6ee;
+  --cream-200: #f7f1e6;
+  --cream-300: #eadfcf;
+  --cream-400: #dccdb7;
+  --ink-900: #2b1d1e;
+  --ink-700: #4f3f3f;
+  --ink-500: #75625f;
+  --gold-500: #b58a35;
+  --gold-700: #8a6420;
+  --gold-100: #f6ecd6;
+
+  --bg: var(--cream-200);
+  --panel: var(--cream-50);
+  --panel-2: var(--cream-100);
+  --text: var(--ink-900);
+  --text-2: var(--ink-700);
+  --muted: var(--ink-500);
+  --line: var(--cream-300);
+  --line-strong: var(--cream-400);
+  --hover: #f3eadc;
+
+  --primary: var(--brand-l, #7a1f2e);
+  --primary-hover: var(--brand-l-hover, #651926);
+  --primary-soft: var(--brand-l-soft, #f4e8e6);
+  --on-primary: var(--brand-l-on, #ffffff);
+  --primary-deep: var(--brand-deep, #4a111b);
+  --accent: var(--gold-500);
+  --accent-ink: var(--gold-700);
+  --accent-soft: var(--gold-100);
+
+  --good: #1f7a4d;
+  --good-soft: #e3f2e9;
+  --warn: #9a6200;
+  --warn-soft: #fbefd6;
+  --danger: #b3261e;
+  --danger-soft: #fbe7e5;
+  --info: #1f5fa8;
+  --info-soft: #e5eef9;
+  --focus: #1f5fa8;
+
+  --font-display: "Noto Serif", "Noto Serif Lao", Georgia, serif;
+  --font-body: "Noto Sans", "Noto Sans Lao", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* 8px spacing scale */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px;
+  /* type scale */
+  --t-xs: 12px; --t-sm: 14px; --t-md: 16px; --t-lg: 18px; --t-xl: 22px; --t-2xl: 28px; --t-3xl: 36px; --t-4xl: 48px;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+  --shadow-card: 0 1px 2px rgb(43 29 30 / 0.05), 0 2px 8px rgb(43 29 30 / 0.04);
+  --shadow-lift: 0 10px 30px rgb(43 29 30 / 0.12);
+  --shadow-pop: 0 16px 40px rgb(43 29 30 / 0.18);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --max: 1200px;
+  color-scheme: light;
+}
+
+:root[data-surface="white"] {
+  --bg: #f4f5f6;
+  --panel: #ffffff;
+  --panel-2: #f9fafa;
+  --text: #1c1e22;
+  --text-2: #3d424a;
+  --muted: #646b75;
+  --line: #e4e6e9;
+  --line-strong: #d3d7dc;
+  --hover: #eef0f2;
+}
+:root[data-surface="stone"] {
+  --bg: #eeece6;
+  --panel: #fbfaf7;
+  --panel-2: #f5f3ee;
+  --text: #24221f;
+  --text-2: #46423c;
+  --muted: #6b665d;
+  --line: #e0ddd5;
+  --line-strong: #cfcbc1;
+  --hover: #ebe8e1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1a1314;
+    --panel: #221a1b;
+    --panel-2: #281f20;
+    --text: #f3ebe6;
+    --text-2: #dccfca;
+    --muted: #b3a4a0;
+    --line: #3a2e2f;
+    --line-strong: #4a3c3d;
+    --hover: #2d2324;
+    --primary: var(--brand-d, #e7919d);
+    --primary-hover: var(--brand-d-hover, #eda8b2);
+    --primary-soft: var(--brand-d-soft, #432629);
+    --on-primary: var(--brand-d-on, #160d0e);
+    --accent: #d6ae5c;
+    --accent-ink: #e5c57f;
+    --accent-soft: #3a2f1b;
+    --good: #6cc79a; --good-soft: #1b3326;
+    --warn: #f0b955; --warn-soft: #3a2c12;
+    --danger: #f08a82; --danger-soft: #3e1d1b;
+    --info: #8db8f0; --info-soft: #1b2a40;
+    --focus: #8db8f0;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-lift: 0 10px 30px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1a1314;
+  --panel: #221a1b;
+  --panel-2: #281f20;
+  --text: #f3ebe6;
+  --text-2: #dccfca;
+  --muted: #b3a4a0;
+  --line: #3a2e2f;
+  --line-strong: #4a3c3d;
+  --hover: #2d2324;
+  --primary: var(--brand-d, #e7919d);
+  --primary-hover: var(--brand-d-hover, #eda8b2);
+  --primary-soft: var(--brand-d-soft, #432629);
+  --on-primary: var(--brand-d-on, #160d0e);
+  --accent: #d6ae5c;
+  --accent-ink: #e5c57f;
+  --accent-soft: #3a2f1b;
+  --good: #6cc79a; --good-soft: #1b3326;
+  --warn: #f0b955; --warn-soft: #3a2c12;
+  --danger: #f08a82; --danger-soft: #3e1d1b;
+  --info: #8db8f0; --info-soft: #1b2a40;
+  --focus: #8db8f0;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lift: 0 10px 30px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
