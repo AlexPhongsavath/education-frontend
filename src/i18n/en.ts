@@ -30,6 +30,11 @@ export const en = {
   "theme.light": "Light",
   "theme.dark": "Dark",
   "theme.system": "Auto",
+  "theme.toDark": "Switch to dark mode",
+  "theme.toLight": "Switch to light mode",
+  "screen.tools": "Screen",
+  "screen.fullscreen": "Full screen",
+  "screen.exitFullscreen": "Exit full screen",
   "lang.switch": "Language",
 
   // common

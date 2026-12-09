@@ -7,7 +7,7 @@ import { L, t, type Key } from "../i18n";
 import { useNotifications } from "../lib/classroom";
 import { useSite } from "../lib/site";
 import { useSchoolTheme } from "../lib/theme";
-import { BrandMark, LangSwitch, ThemeMenu } from "./PublicLayout";
+import { BrandMark, ScreenTools } from "./PublicLayout";
 
 const CONTENT_RE = /^(news|activity|staff|resident|research|award|document|event|link|banner|popup|hospital)\./;
 
@@ -80,9 +80,8 @@ export function MemberLayout({ admin = false }: { admin?: boolean }) {
         </nav>
         )}
         <div className="spacer" />
-        <div className="row" style={{ padding: "0 12px", gap: 8 }}>
-          <span className="seg seg-dark"><LangSwitch /></span>
-          <ThemeMenu />
+        <div style={{ padding: "0 12px" }}>
+          <ScreenTools />
         </div>
         <div className="me">
           <Avatar name={name} photo={me.photo_key} />
@@ -101,7 +100,7 @@ export function MemberLayout({ admin = false }: { admin?: boolean }) {
             <span className="brand-name" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{L(s, "short") || L(s, "name")}</span>
           </span>
         </Link>
-        <span className="seg seg-dark"><LangSwitch /></span>
+        <ScreenTools />
         <Link to="/learn/profile" aria-label={t("member.profile")}><Avatar name={name} photo={me.photo_key} size={36} /></Link>
       </header>
 

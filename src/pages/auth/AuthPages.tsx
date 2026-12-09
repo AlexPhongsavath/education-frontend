@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/auth";
 import { Alert, errText, PasswordInput, TextInput } from "../../components/form";
 import { Pattern } from "../../components/ui";
 import { getLocale, L, setLocale, t } from "../../i18n";
-import { BrandMark, ThemeMenu } from "../../layouts/PublicLayout";
+import { BrandMark, ThemeToggle } from "../../layouts/PublicLayout";
 import { api, ApiError } from "../../lib/api";
 import { useSite } from "../../lib/site";
 import { useSchoolTheme } from "../../lib/theme";
@@ -46,7 +46,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
             <button aria-pressed={loc === "lo"} onClick={() => setLocale("lo")}>ລາວ</button>
             <button aria-pressed={loc === "en"} onClick={() => setLocale("en")}>EN</button>
           </div>
-          <ThemeMenu />
+          <ThemeToggle />
         </div>
         <div className="auth-card">{children}</div>
       </main>

@@ -131,18 +131,33 @@ export function previewSchoolTheme(brand: string, surface: Surface) {
   apply(readMode());
 }
 
+const MODE_EVENT = "edu-theme-mode";
+const systemDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+
+/** The visitor's mode, kept in step across every button on the page, plus whether the screen is dark right now. */
 export function useThemeMode() {
   const [mode, setMode] = useState<ThemeMode>(readMode);
+  const [sysDark, setSysDark] = useState(systemDark);
   const update = useCallback((m: ThemeMode) => {
-    setMode(m);
     apply(m);
+    window.dispatchEvent(new CustomEvent(MODE_EVENT, { detail: m }));
   }, []);
   useEffect(() => {
-    if (mode !== "system") return;
+    const onMode = (e: Event) => setMode((e as CustomEvent<ThemeMode>).detail);
+    window.addEventListener(MODE_EVENT, onMode);
+    return () => window.removeEventListener(MODE_EVENT, onMode);
+  }, []);
+  useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme: dark)");
-    const on = () => apply("system");
+    const on = () => {
+      setSysDark(mq.matches);
+      if (readMode() === "system") apply("system");
+    };
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
-  }, [mode]);
-  return { mode, setMode: update };
+  }, []);
+  const dark = mode === "dark" || (mode === "system" && sysDark);
+  /** One tap: light <-> dark, starting from what the screen shows now. */
+  const toggle = useCallback(() => update(dark ? "light" : "dark"), [dark, update]);
+  return { mode, setMode: update, dark, toggle };
 }

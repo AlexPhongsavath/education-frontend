@@ -1,4 +1,4 @@
-import { Facebook, GraduationCap, LayoutDashboard, LogIn, Mail, MapPin, Menu, Monitor, Moon, Palette, Phone, Sun, X, Youtube } from "lucide-react";
+import { Expand, Facebook, GraduationCap, LayoutDashboard, LogIn, Mail, MapPin, Menu, Moon, Phone, Shrink, Sun, X, Youtube } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/auth";
@@ -6,7 +6,8 @@ import { Modal } from "../components/ui";
 import { getLocale, L, setLocale, t, type Key } from "../i18n";
 import { api, mediaUrl } from "../lib/api";
 import { useSite } from "../lib/site";
-import { useSchoolTheme, useThemeMode, type ThemeMode } from "../lib/theme";
+import { useFullscreen } from "../lib/fullscreen";
+import { useSchoolTheme, useThemeMode } from "../lib/theme";
 import type { Home } from "../lib/types";
 import { useQuery } from "@tanstack/react-query";
 
@@ -46,38 +47,34 @@ export function LangSwitch() {
   );
 }
 
-export function ThemeMenu({ light }: { light?: boolean }) {
-  const { mode, setMode } = useThemeMode();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-  const opts: { id: ThemeMode; key: Key; icon: typeof Sun }[] = [
-    { id: "light", key: "theme.light", icon: Sun },
-    { id: "dark", key: "theme.dark", icon: Moon },
-    { id: "system", key: "theme.system", icon: Monitor },
-  ];
-  const Icon = mode === "dark" ? Moon : mode === "light" ? Sun : Monitor;
+/** One-tap sun/moon switch between light and dark (like the POS). `light`: the small version for the dark top strip. */
+export function ThemeToggle({ light, className }: { light?: boolean; className?: string }) {
+  const { dark, toggle } = useThemeMode();
+  const label = dark ? t("theme.toLight") : t("theme.toDark");
+  const Icon = dark ? Sun : Moon;
   return (
-    <div className="menu" ref={ref}>
-      <button className="icon-btn" style={light ? { width: 32, height: 32 } : undefined} aria-haspopup="menu" aria-expanded={open} aria-label={t("theme.title")} onClick={() => setOpen((o) => !o)}>
-        {light ? <Icon size={16} /> : <Palette size={20} />}
-      </button>
-      {open && (
-        <div className="menu-pop" role="menu">
-          <div className="mh">{t("theme.mode")}</div>
-          {opts.map((o) => (
-            <button key={o.id} className="mi" role="menuitemradio" aria-checked={mode === o.id} onClick={() => (setMode(o.id), setOpen(false))}>
-              <o.icon size={16} /> {t(o.key)}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <button type="button" className={className ?? "icon-btn"} style={light ? { width: 32, height: 32 } : undefined} aria-label={label} title={label} onClick={toggle}>
+      <Icon size={light ? 16 : 20} aria-hidden />
+    </button>
+  );
+}
+
+/** Full screen + light/dark as one pill, then the language switch: the signed-in and admin screens (kiosk tablets). */
+export function ScreenTools() {
+  const full = useFullscreen();
+  const label = full.on ? t("screen.exitFullscreen") : t("screen.fullscreen");
+  return (
+    <span className="screen-tools-row">
+      <span className="screen-tools" role="group" aria-label={t("screen.tools")}>
+        {full.supported && (
+          <button type="button" className="screen-tool" onClick={full.toggle} aria-label={label} aria-pressed={full.on} title={label}>
+            {full.on ? <Shrink size={18} aria-hidden /> : <Expand size={18} aria-hidden />}
+          </button>
+        )}
+        <ThemeToggle className="screen-tool" />
+      </span>
+      <span className="seg seg-dark"><LangSwitch /></span>
+    </span>
   );
 }
 
@@ -170,7 +167,7 @@ export function PublicLayout() {
           )}
           <span className="spacer" />
           <LangSwitch />
-          <ThemeMenu light />
+          <ThemeToggle light />
         </div>
       </div>
       <header className="header">

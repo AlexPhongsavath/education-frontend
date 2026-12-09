@@ -29,6 +29,11 @@ export const lo: Record<Key, string> = {
   "theme.light": "ແຈ້ງ",
   "theme.dark": "ມືດ",
   "theme.system": "ອັດຕະໂນມັດ",
+  "theme.toDark": "ປ່ຽນເປັນໂໝດມືດ",
+  "theme.toLight": "ປ່ຽນເປັນໂໝດແຈ້ງ",
+  "screen.tools": "ໜ້າຈໍ",
+  "screen.fullscreen": "ເຕັມຈໍ",
+  "screen.exitFullscreen": "ອອກຈາກເຕັມຈໍ",
   "lang.switch": "ພາສາ",
 
   "common.readMore": "ອ່ານຕໍ່",
