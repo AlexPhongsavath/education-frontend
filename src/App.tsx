@@ -26,6 +26,15 @@ const NotificationsPage = lazy(() => import("./pages/member/Notifications").then
 const ProfilePage = lazy(() => import("./pages/member/Profile").then((m) => ({ default: m.ProfilePage })));
 const ScanPage = lazy(() => import("./pages/member/Scan").then((m) => ({ default: m.ScanPage })));
 
+const OverviewPage = lazy(() => import("./pages/admin/Overview").then((m) => ({ default: m.OverviewPage })));
+const ContentPage = lazy(() => import("./pages/admin/Content").then((m) => ({ default: m.ContentPage })));
+const SettingsPage = lazy(() => import("./pages/admin/Settings").then((m) => ({ default: m.SettingsPage })));
+const UsersPage = lazy(() => import("./pages/admin/Users").then((m) => ({ default: m.UsersPage })));
+const RolesPage = lazy(() => import("./pages/admin/Roles").then((m) => ({ default: m.RolesPage })));
+const StoragePage = lazy(() => import("./pages/admin/Storage").then((m) => ({ default: m.StoragePage })));
+const LogsPage = lazy(() => import("./pages/admin/Logs").then((m) => ({ default: m.LogsPage })));
+const AttendanceReportsPage = lazy(() => import("./pages/admin/AttendanceReports").then((m) => ({ default: m.AttendanceReportsPage })));
+
 const NEWS_CATS = [
   { id: "news", key: "news.category.news" as const },
   { id: "announcement", key: "news.category.announcement" as const },
@@ -56,6 +65,17 @@ export function App() {
         <Route path="scan" element={<ScanPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<ProfilePage />} />
+      </Route>
+      <Route path="admin" element={<MemberLayout admin />}>
+        <Route index element={<OverviewPage />} />
+        <Route path="content" element={<ContentPage />} />
+        <Route path="content/:module" element={<ContentPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="users" element={<UsersPage />} />
+        <Route path="roles" element={<RolesPage />} />
+        <Route path="storage" element={<StoragePage />} />
+        <Route path="attendance" element={<AttendanceReportsPage />} />
+        <Route path="logs" element={<LogsPage />} />
       </Route>
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
