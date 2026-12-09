@@ -1,5 +1,10 @@
 /** English UI text. Every key must also be in lo.ts (typed: a missing Lao key fails `tsc`). */
+import { memberEn } from "./member.en";
+import { adminEn } from "./admin.en";
+
 export const en = {
+  ...memberEn,
+  ...adminEn,
   // navigation
   "nav.home": "Home",
   "nav.about": "About",

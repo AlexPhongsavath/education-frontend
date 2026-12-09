@@ -1,6 +1,7 @@
 import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
+import { initials } from "./content";
 
 export function Loading({ rows = 3, height = 120 }: { rows?: number; height?: number }) {
   return (
@@ -119,5 +120,41 @@ export function SectionHead({ eyebrow, title, action }: { eyebrow?: string; titl
       </div>
       {action}
     </div>
+  );
+}
+
+/** Small toast messages: toast("Saved"), toast("Failed", true). */
+type ToastItem = { id: number; text: string; err: boolean };
+let pushToast: ((t: ToastItem) => void) | null = null;
+let toastSeq = 0;
+export function toast(text: string, err = false) {
+  pushToast?.({ id: ++toastSeq, text, err });
+}
+export function Toasts() {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  useEffect(() => {
+    pushToast = (t) => {
+      setItems((xs) => [...xs, t]);
+      setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== t.id)), 3200);
+    };
+    return () => {
+      pushToast = null;
+    };
+  }, []);
+  return (
+    <div className="toasts" role="status" aria-live="polite">
+      {items.map((x) => (
+        <div key={x.id} className={`toast${x.err ? " err" : ""}`}>{x.text}</div>
+      ))}
+    </div>
+  );
+}
+
+/** Round photo or initials. */
+export function Avatar({ name, photo, size = 40 }: { name: string; photo?: string | null; size?: number }) {
+  return (
+    <span className="avatar sm" style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden="true">
+      {photo ? <img src={`/api/media/${photo}`} alt="" /> : initials(name)}
+    </span>
   );
 }

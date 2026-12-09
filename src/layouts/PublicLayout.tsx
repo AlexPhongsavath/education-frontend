@@ -32,7 +32,7 @@ export function BrandMark({ logo, size }: { logo: string | null | undefined; siz
   );
 }
 
-function LangSwitch() {
+export function LangSwitch() {
   const loc = getLocale();
   return (
     <div className="seg" role="group" aria-label={t("lang.switch")}>

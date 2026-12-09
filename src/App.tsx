@@ -1,7 +1,9 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
-import { Empty, PageHead } from "./components/ui";
+import { Empty, Loading, PageHead } from "./components/ui";
 import { t } from "./i18n";
 import { PublicLayout } from "./layouts/PublicLayout";
+import { ForgotPage, LoginPage, SetupPage } from "./pages/auth/AuthPages";
 import { AboutPage } from "./pages/public/About";
 import { CalendarPage } from "./pages/public/Calendar";
 import { ContactPage } from "./pages/public/Contact";
@@ -13,6 +15,16 @@ import { PostListPage } from "./pages/public/PostList";
 import { ResearchPage } from "./pages/public/Research";
 import { ResidentsPage } from "./pages/public/Residents";
 import { StaffPage } from "./pages/public/Staff";
+
+const MemberLayout = lazy(() => import("./layouts/MemberLayout").then((m) => ({ default: m.MemberLayout })));
+const AttendanceLivePage = lazy(() => import("./pages/member/Attendance").then((m) => ({ default: m.AttendanceLivePage })));
+const ClassPage = lazy(() => import("./pages/member/ClassPage").then((m) => ({ default: m.ClassPage })));
+const ClassesPage = lazy(() => import("./pages/member/Classes").then((m) => ({ default: m.ClassesPage })));
+const DashboardPage = lazy(() => import("./pages/member/Dashboard").then((m) => ({ default: m.DashboardPage })));
+const LessonPage = lazy(() => import("./pages/member/Lessons").then((m) => ({ default: m.LessonPage })));
+const NotificationsPage = lazy(() => import("./pages/member/Notifications").then((m) => ({ default: m.NotificationsPage })));
+const ProfilePage = lazy(() => import("./pages/member/Profile").then((m) => ({ default: m.ProfilePage })));
+const ScanPage = lazy(() => import("./pages/member/Scan").then((m) => ({ default: m.ScanPage })));
 
 const NEWS_CATS = [
   { id: "news", key: "news.category.news" as const },
@@ -30,7 +42,21 @@ function NotFound() {
 
 export function App() {
   return (
+    <Suspense fallback={<div className="page"><Loading rows={2} /></div>}>
     <Routes>
+      <Route path="login" element={<LoginPage />} />
+      <Route path="forgot" element={<ForgotPage />} />
+      <Route path="setup" element={<SetupPage />} />
+      <Route path="learn" element={<MemberLayout />}>
+        <Route index element={<DashboardPage />} />
+        <Route path="classes" element={<ClassesPage />} />
+        <Route path="classes/:id/*" element={<ClassPage />} />
+        <Route path="lessons/:id" element={<LessonPage />} />
+        <Route path="attendance/:sid" element={<AttendanceLivePage />} />
+        <Route path="scan" element={<ScanPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+      </Route>
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
         <Route path="about" element={<AboutPage />} />
@@ -48,5 +74,6 @@ export function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }

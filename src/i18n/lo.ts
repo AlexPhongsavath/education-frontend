@@ -1,7 +1,11 @@
 import type { Key } from "./en";
+import { memberLo } from "./member.lo";
+import { adminLo } from "./admin.lo";
 
 /** ຂໍ້ຄວາມພາສາລາວ. Lao UI text, one entry per key in en.ts. */
 export const lo: Record<Key, string> = {
+  ...memberLo,
+  ...adminLo,
   "nav.home": "ໜ້າຫຼັກ",
   "nav.about": "ກ່ຽວກັບພວກເຮົາ",
   "nav.staff": "ອາຈານ ແລະ ພະນັກງານ",
