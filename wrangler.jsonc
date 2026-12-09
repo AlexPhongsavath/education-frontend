@@ -13,10 +13,8 @@
   },
   "services": [{ "binding": "API", "service": "education-backend" }],
   "workers_dev": false,
-  "observability": { "enabled": true },
-  "routes": [
-    // Every school's subdomain: <slug>.<base>. Needs a proxied wildcard DNS record "*" (DEPLOY.md step 4).
-    { "pattern": "*.REPLACE_WITH_BASE_DOMAIN/*", "zone_name": "REPLACE_WITH_BASE_DOMAIN" }
-    // Schools' own domains (im.university.edu.la) come in through Cloudflare for SaaS, DEPLOY.md step 6.
-  ]
+  "observability": { "enabled": true }
+  // No "routes" key on purpose. enjoydee.com also serves the POS, so this Worker never takes a wildcard.
+  // The admin portal attaches each school's <slug>.enjoydee.com (and DEPLOY.md covers schools' own domains).
+  // With the key absent, `wrangler deploy` leaves those domains alone; adding it would replace them.
 }
