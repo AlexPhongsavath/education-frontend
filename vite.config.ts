@@ -7,6 +7,16 @@ export default defineConfig({
   server: {
     port: 5174,
     host: true, // phones on the same Wi-Fi can open it, for QR attendance testing
-    proxy: { "/api": "http://localhost:3400" },
+    // Forward the browser's host so <slug>.localhost:5174 reaches that school (like worker/index.js in production).
+    proxy: {
+      "/api": {
+        target: "http://localhost:3400",
+        configure: (proxy) => {
+          proxy.on("proxyReq", (proxyReq, req) => {
+            if (req.headers.host) proxyReq.setHeader("x-forwarded-host", req.headers.host);
+          });
+        },
+      },
+    },
   },
 });
