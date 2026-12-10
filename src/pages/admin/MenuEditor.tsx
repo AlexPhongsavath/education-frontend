@@ -2,6 +2,8 @@ import { ChevronDown, ChevronRight, ExternalLink, GripVertical, Plus, Trash2 } f
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert } from "../../components/form";
+import { LANG_NAME, LangLabel, ReviewDialog, useEditLang } from "../../components/editor";
+import { confirmDialog } from "../../components/ui";
 import { t, type Key } from "../../i18n";
 import { en } from "../../i18n/en";
 import { lo } from "../../i18n/lo";
@@ -51,6 +53,10 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
   const [look, setLook] = useState<Look>(() => lookOf(value));
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<MenuItem | null>(null);
+  const [review, setReview] = useState(false);
+  const lang = useEditLang();
+  const lk = `label_${lang}` as const;
+  const lo = lang === "la" ? "lo" : "en";
   const upd = (i: number, patch: Partial<MenuItem>) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const drag = useMenuDrag(items, setItems);
   const problem = menuProblem(adding ? [...items, adding] : items);
@@ -71,8 +77,7 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
             <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
               <span className="menu-grip" {...drag.grip(i)} aria-label={t("menu.drag")} title={t("menu.drag")}><GripVertical size={18} /></span>
               <label className="toggle" style={{ minWidth: 0 }}><input type="checkbox" checked={x.on} onChange={(e) => upd(i, { on: e.target.checked })} aria-label={t("menu.show")} /></label>
-              <input className="input" style={{ flex: "1 1 180px" }} lang="lo" value={x.label_la} onChange={(e) => upd(i, { label_la: e.target.value })} aria-label={`${t("menu.name")} ລາວ`} placeholder="ລາວ" />
-              <input className="input" style={{ flex: "1 1 180px" }} lang="en" value={x.label_en} onChange={(e) => upd(i, { label_en: e.target.value })} aria-label={`${t("menu.name")} EN`} placeholder="English" />
+              <input key={lang} className="input" style={{ flex: "1 1 180px" }} lang={lo} value={x[lk]} onChange={(e) => upd(i, { [lk]: e.target.value })} aria-label={`${t("menu.name")} ${LANG_NAME[lang]}`} placeholder={LANG_NAME[lang]} />
               {x.type === "builtin"
                 ? <span className="badge muted">{t("menu.builtin")}</span>
                 : x.type === "heading"
@@ -81,7 +86,7 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
               {x.type === "custom" && (
                 <>
                   {saved.has(x.id) && <Link className="icon-btn" style={{ width: 36, height: 36 }} to={`/admin/content/p-${x.id}`} title={t("menu.manageItems")} aria-label={t("menu.manageItems")}><ExternalLink size={16} /></Link>}
-                  <button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label={t("menu.removePage")} title={t("menu.removePage")} onClick={() => window.confirm(t("menu.confirmRemove")) && setItems((xs) => removeItem(xs, i))}><Trash2 size={16} /></button>
+                  <button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label={t("menu.removePage")} title={t("menu.removePage")} onClick={() => void confirmDialog(t("menu.confirmRemove"), { danger: true }).then((ok) => ok && setItems((xs) => removeItem(xs, i)))}><Trash2 size={16} /></button>
                 </>
               )}
             </div>
@@ -104,8 +109,8 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
         <div className="panel" style={{ marginTop: 16 }}>
           <h3 style={{ fontSize: 16, marginTop: 0 }}>{t("menu.newPage")}</h3>
           <div className="form-grid">
-            <div className="field"><label htmlFor="np-la">{t("menu.name")}<span className="lang-tag">ລາວ</span></label><input id="np-la" className="input" lang="lo" value={adding.label_la} onChange={(e) => setAdding({ ...adding, label_la: e.target.value })} autoFocus /></div>
-            <div className="field"><label htmlFor="np-en">{t("menu.name")}<span className="lang-tag">EN</span></label><input id="np-en" className="input" lang="en" value={adding.label_en} onChange={(e) => setAdding({ ...adding, label_en: e.target.value, id: adding.id && adding.id !== toSlug(adding.label_en) ? adding.id : toSlug(e.target.value) })} /></div>
+            <div className="field"><label htmlFor="np-name"><LangLabel text={t("menu.name")} lang={lang} /></label><input key={lang} id="np-name" className="input" lang={lo} value={adding[lk]} autoFocus
+              onChange={(e) => setAdding(lang === "la" ? { ...adding, label_la: e.target.value } : { ...adding, label_en: e.target.value, id: adding.id && adding.id !== toSlug(adding.label_en) ? adding.id : toSlug(e.target.value) })} /></div>
             <div className="field">
               <label htmlFor="np-id">{t("menu.address")}</label>
               <div className="row" style={{ gap: 4 }}><span className="muted mono">/p/</span><input id="np-id" className="input mono" value={adding.id} onChange={(e) => setAdding({ ...adding, id: toSlug(e.target.value) })} /></div>
@@ -133,7 +138,9 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
 
       {problem && <div style={{ marginTop: 16 }}><Alert tone="warn">{problem}</Alert></div>}
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 16, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
-        <button type="button" className="btn btn-primary" disabled={busy || !!problem || !!adding} onClick={() => onSave({ ...value, look, items, grouped: true })}>{busy ? t("act.saving") : t("act.save")}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !!problem || !!adding} onClick={() => setReview(true)}>{busy ? t("act.saving") : t("act.save")}</button>
+        {review && <ReviewDialog publishing={false} publishLabel={t("act.save")} busy={busy} onCancel={() => setReview(false)} onConfirm={() => (setReview(false), onSave({ ...value, look, items, grouped: true }))}
+          fields={items.filter((x) => x.on).map((x) => ({ label: `${t("menu.name")} · /${x.type === "custom" ? `p/${x.id}` : x.id}`, la: x.label_la, en: x.label_en, required: "la" as const }))} />}
       </div>
     </>
   );
@@ -142,14 +149,14 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
 function Groups({ item, onChange }: { item: MenuItem; onChange: (g: NonNullable<MenuItem["groups"]>) => void }) {
   const g = item.groups ?? [];
   const set = (i: number, k: "id" | "name_la" | "name_en", v: string) => onChange(g.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const lang = useEditLang();
   return (
     <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
       <span className="hint">{t("menu.groupsHint")}</span>
       {g.map((x, i) => (
         <div key={i} className="row" style={{ gap: 8 }}>
           <input className="input mono" style={{ maxWidth: 130 }} value={x.id} onChange={(e) => set(i, "id", toSlug(e.target.value))} aria-label={t("settings.trackId")} placeholder={t("settings.trackId")} />
-          <input className="input" lang="lo" value={x.name_la} onChange={(e) => set(i, "name_la", e.target.value)} aria-label="ລາວ" placeholder="ຊື່ (ລາວ)" />
-          <input className="input" lang="en" value={x.name_en} onChange={(e) => (set(i, "name_en", e.target.value))} aria-label="English" placeholder="Name (English)" />
+          <input key={lang} className="input" lang={lang === "la" ? "lo" : "en"} value={x[`name_${lang}`]} onChange={(e) => set(i, `name_${lang}`, e.target.value)} aria-label={LANG_NAME[lang]} placeholder={lang === "la" ? "ຊື່ (ລາວ)" : "Name (English)"} />
           <button type="button" className="icon-btn" aria-label={t("act.remove")} onClick={() => onChange(g.filter((_, j) => j !== i))}><Trash2 size={16} /></button>
         </div>
       ))}

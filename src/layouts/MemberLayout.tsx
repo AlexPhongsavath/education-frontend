@@ -2,7 +2,7 @@ import { ArrowLeft, Bell, BookOpen, CalendarCheck, FileText, Gauge, Globe, HardD
 import { useEffect } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/auth";
-import { Avatar, Loading, Toasts } from "../components/ui";
+import { Avatar, Loading } from "../components/ui";
 import { L, t, type Key } from "../i18n";
 import { useNotifications } from "../lib/classroom";
 import { useSite } from "../lib/site";
@@ -119,7 +119,6 @@ export function MemberLayout({ admin = false }: { admin?: boolean }) {
         <NavLink to="/learn/scan" className="scan"><span className="ic"><QrCode size={22} /></span><span className="lb">{t("member.scan")}</span></NavLink>
         <NavLink to="/learn/notifications" style={{ position: "relative" }}><Bell size={22} /> {t("member.notifications")}{unread > 0 && <span className="dot" style={{ position: "absolute", top: 4, right: "calc(50% - 22px)" }}>{unread}</span>}</NavLink>
       </nav>}
-      <Toasts />
     </div>
   );
 }

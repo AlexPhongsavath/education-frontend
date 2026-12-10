@@ -3,7 +3,8 @@ import { Camera, CheckCircle2, LogOut, Mail, ShieldCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import { useAuth } from "../../auth/auth";
 import { Alert, errText, PasswordInput, TextInput } from "../../components/form";
-import { Avatar, Modal, toast } from "../../components/ui";
+import { BiField } from "../../components/editor";
+import { Avatar, Modal, toast, confirmDialog } from "../../components/ui";
 import { L, t } from "../../i18n";
 import { api, setToken } from "../../lib/api";
 import { uploadFile } from "../../lib/classroom";
@@ -75,8 +76,7 @@ export function ProfilePage() {
             </div>
           </div>
           <form className="form-grid" onSubmit={(e) => (e.preventDefault(), save.mutate())}>
-            <TextInput label={t("profile.nameLa")} value={f.name_la} onChange={(e) => setF({ ...f, name_la: e.target.value })} lang="lo" />
-            <TextInput label={t("profile.nameEn")} value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} lang="en" />
+            <div className="full"><BiField label={t("content.name")} la={f.name_la} en={f.name_en} onChange={(l, v) => setF((x) => ({ ...x, [`name_${l}`]: v }))} required /></div>
             <TextInput label={t("profile.phone")} type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
             <div className="field">
               <span className="label">{t("profile.email")}</span>
@@ -103,7 +103,7 @@ export function ProfilePage() {
 
         <section className="panel row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
           <div><b>{t("profile.logoutAll")}</b><p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("profile.logoutAllHint")}</p></div>
-          <button className="btn btn-outline" style={{ color: "var(--danger)" }} onClick={() => window.confirm(`${t("profile.logoutAll")}?`) && all.mutate()}><LogOut size={18} /> {t("profile.logoutAll")}</button>
+          <button className="btn btn-outline" style={{ color: "var(--danger)" }} onClick={() => void confirmDialog(`${t("profile.logoutAll")}?`).then((ok) => ok && all.mutate())}><LogOut size={18} /> {t("profile.logoutAll")}</button>
         </section>
       </div>
       {emailOpen && <EmailModal onClose={() => setEmailOpen(false)} onDone={() => (void refresh(), setEmailOpen(false), toast(t("profile.saved")))} />}
@@ -117,11 +117,9 @@ function EmailModal({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   const [sent, setSent] = useState(false);
   const send = useMutation({ mutationFn: () => api("/me/email", { body: { email } }), onSuccess: () => setSent(true) });
   const verify = useMutation({ mutationFn: () => api("/me/email/verify", { body: { code } }), onSuccess: onDone });
-  const err = send.error ?? verify.error;
   return (
     <Modal title={t("profile.changeEmail")} onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("act.cancel")}</button>{sent ? <button className="btn btn-primary" onClick={() => verify.mutate()} disabled={code.length < 6 || verify.isPending}>{t("act.confirm")}</button> : <button className="btn btn-primary" onClick={() => send.mutate()} disabled={!email || send.isPending}>{t("forgot.send")}</button>}</>}>
       <div className="stack">
-        {err && <Alert>{errText(err)}</Alert>}
         {sent ? (
           <>
             <Alert tone="info">{t("forgot.codeSent", { email })}</Alert>

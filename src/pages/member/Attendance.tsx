@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, errText, TextInput } from "../../components/form";
-import { Avatar, Empty, ErrorState, Loading, Modal, toast } from "../../components/ui";
+import { Avatar, confirmDialog, Empty, ErrorState, Loading, Modal, notify, toast } from "../../components/ui";
 import { fmtDate, fmtTime, L, t, type Key } from "../../i18n";
 import { api } from "../../lib/api";
 import { isTeacherRole, type AttRecord, type AttSession, type AttStatus, type ClassItem } from "../../lib/classroom";
@@ -134,7 +134,7 @@ function StartModal({ c, onClose }: { c: ClassItem; onClose: () => void }) {
       void qc.invalidateQueries({ queryKey: ["att-sessions", c.id] });
       nav(`/learn/attendance/${s.id}`);
     } catch (e) {
-      setErr(e instanceof Error && !(e as { status?: number }).status ? e.message : errText(e));
+      notify(e instanceof Error && !(e as { status?: number }).status ? e.message : errText(e), true);
     } finally {
       setBusy(false);
     }
@@ -142,7 +142,6 @@ function StartModal({ c, onClose }: { c: ClassItem; onClose: () => void }) {
   return (
     <Modal title={t("att.start")} onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("act.cancel")}</button><button className="btn btn-primary" form="att-f" disabled={busy}><QrCode size={18} /> {t("att.startBtn")}</button></>}>
       <form id="att-f" className="form-grid" onSubmit={(e) => (e.preventDefault(), void submit())}>
-        {err && <div className="full"><Alert>{err}</Alert></div>}
         <div className="full"><TextInput label={t("att.topic")} value={f.topic} onChange={(e) => setF({ ...f, topic: e.target.value })} placeholder="Morning report / Ward round" autoFocus /></div>
         <TextInput label={t("att.cutoff")} hint={t("att.cutoffHint")} type="time" value={f.cutoff} onChange={(e) => setF({ ...f, cutoff: e.target.value })} required />
         <div className="field">
@@ -246,7 +245,7 @@ export function AttendanceLivePage() {
         {s.open && (
           <div className="row">
             <button className="btn btn-outline" onClick={() => setFull(true)}><Expand size={18} /> {t("att.fullscreen")}</button>
-            <button className="btn btn-danger" onClick={() => window.confirm(t("att.confirmEnd")) && end.mutate()}><Square size={16} /> {t("att.endNow")}</button>
+            <button className="btn btn-danger" onClick={() => void confirmDialog(t("att.confirmEnd")).then((ok) => ok && end.mutate())}><Square size={16} /> {t("att.endNow")}</button>
           </div>
         )}
       </div>
@@ -308,7 +307,6 @@ function EditRecord({ sid, r, onClose }: { sid: string; r: AttRecord; onClose: (
   return (
     <Modal title={`${t("att.edit")}: ${L(r, "name")}`} onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("act.cancel")}</button><button className="btn btn-primary" onClick={() => m.mutate()} disabled={m.isPending}>{t("act.save")}</button></>}>
       <div className="stack">
-        {m.isError && <Alert>{errText(m.error)}</Alert>}
         <div className="chips" role="radiogroup" style={{ marginBottom: 0 }}>
           {(["present", "late", "absent", "excused"] as const).map((st) => <button key={st} className="chip" role="radio" aria-checked={status === st} aria-pressed={status === st} onClick={() => setStatus(st)}>{t(STATUS_KEY[st])}</button>)}
         </div>

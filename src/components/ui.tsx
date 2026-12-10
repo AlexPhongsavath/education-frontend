@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Search, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Search, X, XCircle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
 import { initials } from "./content";
@@ -54,11 +54,11 @@ export function Pager({ page, total, limit, onPage }: { page: number; total: num
   );
 }
 
-export function Modal({ title, onClose, children, footer, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, footer, wide, small }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; small?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -70,8 +70,8 @@ export function Modal({ title, onClose, children, footer, wide }: { title: React
   }, [onClose]);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1} ref={ref}>
-        <div className="modal-head">
+      <div className={`modal${wide ? " wide" : ""}${small ? " small" : ""}`} role="dialog" aria-modal="true" aria-labelledby={title ? "modal-title" : undefined} tabIndex={-1} ref={ref}>
+        <div className={`modal-head${title ? "" : " bare"}`}>
           <h2 id="modal-title">{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}>
             <X size={20} />
@@ -136,30 +136,59 @@ export function SectionHead({ eyebrow, title, action }: { eyebrow?: string; titl
   );
 }
 
-/** Small toast messages: toast("Saved"), toast("Failed", true). */
-type ToastItem = { id: number; text: string; err: boolean };
-let pushToast: ((t: ToastItem) => void) | null = null;
-let toastSeq = 0;
-export function toast(text: string, err = false) {
-  pushToast?.({ id: ++toastSeq, text, err });
+/**
+ * Feedback the user acknowledges: notify("Saved") shows a success dialog with OK,
+ * notify(reason, true) a failure dialog that says why. `toast` is the old name of the same thing.
+ */
+type Ack = { kind: "ack"; id: number; text: string; err: boolean; title?: string; then?: () => void };
+type Ask = { kind: "ask"; id: number; text: string; title?: string; proceed?: string; danger?: boolean; resolve: (ok: boolean) => void };
+type DialogItem = Ack | Ask;
+let pushDialog: ((d: DialogItem) => void) | null = null;
+let dialogSeq = 0;
+export function notify(text: string, err = false, opts: { title?: string; then?: () => void } = {}) {
+  if (!pushDialog) return opts.then?.();
+  pushDialog({ kind: "ack", id: ++dialogSeq, text, err, ...opts });
 }
-export function Toasts() {
-  const [items, setItems] = useState<ToastItem[]>([]);
+export const toast = (text: string, err = false) => notify(text, err);
+/** A question that needs a decision: resolves true on Proceed, false on Cancel. */
+export function confirmDialog(text: string, opts: { title?: string; proceed?: string; danger?: boolean } = {}): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!pushDialog) return resolve(window.confirm(text));
+    pushDialog({ kind: "ask", id: ++dialogSeq, text, ...opts, resolve });
+  });
+}
+
+/** Mounted once at the root: shows queued dialogs one at a time. */
+export function Dialogs() {
+  const [items, setItems] = useState<DialogItem[]>([]);
   useEffect(() => {
-    pushToast = (t) => {
-      setItems((xs) => [...xs, t]);
-      setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== t.id)), 3200);
-    };
+    pushDialog = (d) => setItems((xs) => [...xs, d]);
     return () => {
-      pushToast = null;
+      pushDialog = null;
     };
   }, []);
+  const cur = items[0];
+  if (!cur) return null;
+  const close = (ok: boolean) => {
+    setItems((xs) => xs.slice(1));
+    if (cur.kind === "ask") cur.resolve(ok);
+    else cur.then?.();
+  };
+  if (cur.kind === "ask")
+    return (
+      <Modal key={cur.id} small title={cur.title ?? t("dlg.confirmTitle")} onClose={() => close(false)}
+        footer={<><button className="btn btn-ghost" onClick={() => close(false)}>{t("act.cancel")}</button><button className={`btn ${cur.danger ? "btn-danger" : "btn-primary"}`} onClick={() => close(true)} autoFocus>{cur.proceed ?? t("dlg.proceed")}</button></>}>
+        <p className="dlg-text">{cur.text}</p>
+      </Modal>
+    );
   return (
-    <div className="toasts" role="status" aria-live="polite">
-      {items.map((x) => (
-        <div key={x.id} className={`toast${x.err ? " err" : ""}`}>{x.text}</div>
-      ))}
-    </div>
+    <Modal key={cur.id} small title="" onClose={() => close(true)} footer={<button className="btn btn-primary dlg-ok" onClick={() => close(true)} autoFocus>{t("dlg.ok")}</button>}>
+      <div className={`ack ${cur.err ? "err" : "ok"}`} role={cur.err ? "alert" : "status"}>
+        <span className="ack-ic" aria-hidden="true">{cur.err ? <XCircle size={40} /> : <CheckCircle2 size={40} />}</span>
+        <h3>{cur.title ?? (cur.err ? t("dlg.failed") : t("dlg.done"))}</h3>
+        <p className="dlg-text">{cur.text}</p>
+      </div>
+    </Modal>
   );
 }
 

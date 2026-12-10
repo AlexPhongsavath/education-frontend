@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../../auth/auth";
 import { Alert, errText, TextInput } from "../../components/form";
 import { ImagePicker } from "../../components/upload";
-import { ErrorState, Loading, toast } from "../../components/ui";
+import { EditLangCtx, LANG_NAME, LangLabel, LangSwitch, ReviewDialog, useEditLang, type Lang, type ReviewField } from "../../components/editor";
+import { confirmDialog, ErrorState, Loading, toast } from "../../components/ui";
 import { getLocale, L, t, type Key } from "../../i18n";
 import { api, mediaUrl } from "../../lib/api";
 import { iconFile } from "../../lib/appIcon";
@@ -27,6 +28,7 @@ export function SettingsPage() {
     ? [{ id: "site", key: "settings.tab.site" }, { id: "theme", key: "settings.tab.theme" }, { id: "menu", key: "settings.tab.menu" }, { id: "tracks", key: "settings.tab.tracks" }, { id: "pages", key: "settings.tab.pages" }]
     : [{ id: "pages", key: "settings.tab.pages" }];
   const [tab, setTab] = useState<Tab>(tabs[0]!.id);
+  const [lang, setLang] = useState<Lang>(getLocale() === "en" ? "en" : "la");
   if (q.isLoading) return <div className="page"><Loading rows={3} /></div>;
   if (q.isError || !q.data) return <div className="page"><ErrorState onRetry={() => void q.refetch()} /></div>;
   return (
@@ -35,11 +37,19 @@ export function SettingsPage() {
       <div className="tabs" role="tablist">
         {tabs.map((x) => <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}>{t(x.key)}</button>)}
       </div>
+      {tab !== "theme" && (
+        <div className="editor-lang">
+          <LangSwitch lang={lang} onSwitch={setLang} />
+          <span className="draft-status">{t("ed.textHint")}</span>
+        </div>
+      )}
+      <EditLangCtx.Provider value={lang}>
       {tab === "site" && <SiteForm value={q.data.site} />}
       {tab === "theme" && <ThemeForm site={q.data.site} theme={q.data.theme} />}
       {tab === "menu" && <MenuForm value={q.data.menu} />}
       {tab === "pages" && <PagesForm home={q.data.home} about={q.data.about} />}
       {tab === "tracks" && <TracksForm value={q.data.tracks} residentsOn={residentsOn} />}
+      </EditLangCtx.Provider>
     </div>
   );
 }
@@ -53,20 +63,32 @@ function useSave<K extends keyof All>(key: K) {
   });
 }
 
-function Pair({ label, la, en, area, rows = 3 }: { label: string; la: [string, (v: string) => void]; en: [string, (v: string) => void]; area?: boolean; rows?: number }) {
-  const el = (v: [string, (v: string) => void], lang: string) => (area
-    ? <textarea className="textarea" style={{ minHeight: rows * 26 }} value={v[0]} onChange={(e) => v[1](e.target.value)} lang={lang} aria-label={`${label} ${lang}`} />
-    : <input className="input" value={v[0]} onChange={(e) => v[1](e.target.value)} lang={lang} aria-label={`${label} ${lang}`} />);
+type Bi = [string, (v: string) => void];
+/** A bilingual field shown in the language picked at the top of the page. */
+function Pair({ label, la, en, area, rows = 3 }: { label: string; la: Bi; en: Bi; area?: boolean; rows?: number }) {
+  const lang = useEditLang();
+  const [v, set] = lang === "la" ? la : en;
+  const id = `sp-${label.replace(/\W+/g, "")}-${lang}`;
   return (
-    <div className="lang-pair full">
-      <div className="field"><span className="label">{label}<span className="lang-tag">ລາວ</span></span>{el(la, "lo")}</div>
-      <div className="field"><span className="label">{label}<span className="lang-tag">EN</span></span>{el(en, "en")}</div>
+    <div className="field full">
+      <label htmlFor={id}><LangLabel text={label} lang={lang} /></label>
+      {area
+        ? <textarea id={id} className="textarea" style={{ minHeight: rows * 28 }} value={v} onChange={(e) => set(e.target.value)} lang={lang === "la" ? "lo" : "en"} />
+        : <input id={id} className="input" value={v} onChange={(e) => set(e.target.value)} lang={lang === "la" ? "lo" : "en"} />}
     </div>
   );
 }
+const rf = (label: string, la: Bi, en: Bi, long?: boolean): ReviewField => ({ label, la: la[0], en: en[0], long });
 
-function SaveBar({ busy, onSave }: { busy: boolean; onSave: () => void }) {
-  return <div className="full row" style={{ justifyContent: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 16 }}><button type="button" className="btn btn-primary" disabled={busy} onClick={onSave}>{busy ? t("act.saving") : t("act.save")}</button></div>;
+/** Save for a settings section: shows both languages for a last read when it has text, then saves. */
+function SaveBar({ busy, onSave, review }: { busy: boolean; onSave: () => void; review?: () => ReviewField[] }) {
+  const [fields, setFields] = useState<ReviewField[] | null>(null);
+  return (
+    <div className="full row" style={{ justifyContent: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 16 }}>
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => (review ? setFields(review()) : onSave())}>{busy ? t("act.saving") : t("act.save")}</button>
+      {fields && <ReviewDialog publishing={false} fields={fields} publishLabel={t("act.save")} busy={busy} onCancel={() => setFields(null)} onConfirm={() => (setFields(null), onSave())} />}
+    </div>
+  );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -90,7 +112,10 @@ function SiteForm({ value }: { value: All["site"] }) {
         <TextInput label={t("settings.youtube")} value={s.youtube} onChange={(e) => setS({ ...s, youtube: e.target.value })} placeholder="https://youtube.com/@…" />
         <div className="full"><TextInput label={t("settings.map")} hint={t("settings.mapHint")} value={s.map_embed_url} onChange={(e) => setS({ ...s, map_embed_url: e.target.value })} placeholder="https://www.google.com/maps/embed?pb=…" /></div>
         <Pair label={t("settings.footer")} la={f("footer_la")} en={f("footer_en")} />
-        <SaveBar busy={save.isPending} onSave={() => save.mutate(s)} />
+        <SaveBar busy={save.isPending} onSave={() => save.mutate(s)} review={() => [
+          rf(t("settings.name"), f("name_la"), f("name_en")), rf(t("settings.short"), f("short_la"), f("short_en")), rf(t("settings.parent"), f("parent_la"), f("parent_en")),
+          rf(t("settings.address"), f("address_la"), f("address_en"), true), rf(t("settings.footer"), f("footer_la"), f("footer_en")),
+        ]} />
       </Section>
     </>
   );
@@ -195,6 +220,7 @@ function PagesForm({ home, about }: { home: All["home"]; about: Record<string, s
   const saveAbout = useSave("about");
   const hf = (k: "intro_title_la" | "intro_title_en" | "intro_la" | "intro_en") => [h[k], (v: string) => setH((x) => ({ ...x, [k]: v }))] as [string, (v: string) => void];
   const af = (k: string) => [a[k] ?? "", (v: string) => setA((x) => ({ ...x, [k]: v }))] as [string, (v: string) => void];
+  const lang = useEditLang();
   const setCounter = (i: number, k: "label_la" | "label_en" | "value", v: string) => setH((x) => ({ ...x, counters: x.counters.map((c, j) => (j === i ? { ...c, [k]: v } : c)) }));
   return (
     <>
@@ -206,21 +232,23 @@ function PagesForm({ home, about }: { home: All["home"]; about: Record<string, s
           {h.counters.map((c, i) => (
             <div key={i} className="row" style={{ gap: 8 }}>
               <input className="input" style={{ maxWidth: 110 }} value={c.value} onChange={(e) => setCounter(i, "value", e.target.value)} aria-label={t("settings.counterValue")} placeholder="25+" />
-              <input className="input" value={c.label_la} onChange={(e) => setCounter(i, "label_la", e.target.value)} aria-label={`${t("settings.counterLabel")} ລາວ`} placeholder={`${t("settings.counterLabel")} (ລາວ)`} />
-              <input className="input" value={c.label_en} onChange={(e) => setCounter(i, "label_en", e.target.value)} aria-label={`${t("settings.counterLabel")} EN`} placeholder={`${t("settings.counterLabel")} (EN)`} />
+              <input key={lang} className="input" value={c[`label_${lang}`]} onChange={(e) => setCounter(i, `label_${lang}`, e.target.value)} aria-label={`${t("settings.counterLabel")} ${LANG_NAME[lang]}`} placeholder={`${t("settings.counterLabel")} (${LANG_NAME[lang]})`} lang={lang === "la" ? "lo" : "en"} />
               <button type="button" className="icon-btn" aria-label={t("act.remove")} onClick={() => setH((x) => ({ ...x, counters: x.counters.filter((_, j) => j !== i) }))}><Trash2 size={18} /></button>
             </div>
           ))}
           {h.counters.length < 6 && <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setH((x) => ({ ...x, counters: [...x.counters, { label_la: "", label_en: "", value: "" }] }))}><Plus size={16} /> {t("act.add")}</button>}
         </div>
-        <SaveBar busy={saveHome.isPending} onSave={() => saveHome.mutate(h)} />
+        <SaveBar busy={saveHome.isPending} onSave={() => saveHome.mutate(h)} review={() => [
+          rf(t("settings.introTitle"), hf("intro_title_la"), hf("intro_title_en")), rf(t("settings.intro"), hf("intro_la"), hf("intro_en"), true),
+          ...h.counters.map((c, i) => ({ label: `${t("settings.counterLabel")} ${i + 1} · ${c.value}`, la: c.label_la, en: c.label_en })),
+        ]} />
       </Section>
       <Section title={t("nav.about")}>
         <Pair label={t("settings.history")} la={af("history_la")} en={af("history_en")} area rows={5} />
         <Pair label={t("settings.vision")} la={af("vision_la")} en={af("vision_en")} area rows={2} />
         <Pair label={t("settings.mission")} la={af("mission_la")} en={af("mission_en")} area rows={3} />
         <Pair label={t("settings.curriculum")} la={af("curriculum_la")} en={af("curriculum_en")} area rows={4} />
-        <SaveBar busy={saveAbout.isPending} onSave={() => saveAbout.mutate(a)} />
+        <SaveBar busy={saveAbout.isPending} onSave={() => saveAbout.mutate(a)} review={() => (["history", "vision", "mission", "curriculum"] as const).map((k) => rf(t(`settings.${k}`), af(`${k}_la`), af(`${k}_en`), true))} />
       </Section>
     </>
   );
@@ -238,6 +266,7 @@ function MenuForm({ value }: { value: MenuSettings }) {
 function TracksForm({ value, residentsOn }: { value: Track[]; residentsOn: boolean }) {
   const [list, setList] = useState(value);
   const save = useSave("tracks");
+  const lang = useEditLang();
   const upd = (i: number, patch: Partial<Track>) => setList((x) => x.map((tr, j) => (j === i ? { ...tr, ...patch } : tr)));
   const drag = useMenuDrag(list, setList, { flat: true }); // this order is also the order of the Residents page sections
   const newId = () => `g-${Math.random().toString(36).slice(2, 8)}`;
@@ -251,8 +280,7 @@ function TracksForm({ value, residentsOn }: { value: Track[]; residentsOn: boole
         {drag.list.map((tr, i) => (
           <div key={tr.id} ref={drag.rowRef(tr.id)} className={`group-row${drag.dragging(tr.id) ? " dragging" : ""}`}>
             <span className="menu-grip" {...drag.grip(i)} aria-label={t("menu.drag")} title={t("menu.drag")}><GripVertical size={18} /></span>
-            <input className="input" value={tr.name_la} onChange={(e) => upd(i, { name_la: e.target.value })} aria-label="ລາວ" placeholder="ຊື່ກຸ່ມ (ລາວ)" lang="lo" />
-            <input className="input" value={tr.name_en} onChange={(e) => upd(i, { name_en: e.target.value })} aria-label="English" placeholder="Group name (English)" lang="en" />
+            <input key={lang} className="input" value={tr[`name_${lang}`]} onChange={(e) => upd(i, { [`name_${lang}`]: e.target.value })} aria-label={`${t("content.group")} ${LANG_NAME[lang]}`} placeholder={lang === "la" ? "ຊື່ກຸ່ມ (ລາວ)" : "Group name (English)"} lang={lang === "la" ? "lo" : "en"} />
             {residentsOn && (
               <select className="select" value={tr.group ?? ""} onChange={(e) => upd(i, { group: (e.target.value || null) as Track["group"] })} aria-label={t("settings.groupResidents")} title={t("settings.groupResidents")}>
                 <option value="">{t("settings.groupResidents")}: {t("settings.groupNotListed")}</option>
@@ -261,14 +289,14 @@ function TracksForm({ value, residentsOn }: { value: Track[]; residentsOn: boole
               </select>
             )}
             <div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>
-              <button type="button" className="icon-btn" aria-label={t("act.remove")} onClick={() => (!tr.name_la || window.confirm(t("settings.groupDeleteConfirm"))) && setList((x) => x.filter((_, j) => j !== i))}><Trash2 size={18} /></button>
+              <button type="button" className="icon-btn" aria-label={t("act.remove")} onClick={async () => (!tr.name_la || (await confirmDialog(t("settings.groupDeleteConfirm"), { danger: true }))) && setList((x) => x.filter((_, j) => j !== i))}><Trash2 size={18} /></button>
             </div>
           </div>
         ))}
         <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }} onClick={() => setList((x) => [...x, { id: newId(), group: null, name_la: "", name_en: "" }])}><Plus size={16} /> {t("settings.addTrack")}</button>
       </div>
       {bad && <div className="full"><Alert tone="warn">{t("settings.trackInvalid")}</Alert></div>}
-      <SaveBar busy={save.isPending} onSave={() => !bad && save.mutate(ready)} />
+      <SaveBar busy={save.isPending} onSave={() => !bad && save.mutate(ready)} review={bad ? undefined : () => list.map((x, i) => ({ label: `${t("content.group")} ${i + 1}`, la: x.name_la, en: x.name_en, required: "la" as const }))} />
     </Section>
   );
 }

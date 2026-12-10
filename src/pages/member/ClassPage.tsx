@@ -3,13 +3,13 @@ import { Archive, ArchiveRestore, Check, Copy, LayoutTemplate, MessageSquare, Mo
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
+import { BiField } from "../../components/editor";
 import { Alert, errText, TextInput } from "../../components/form";
-import { Avatar, Empty, ErrorState, Loading, Modal, toast } from "../../components/ui";
+import { Avatar, confirmDialog, Empty, ErrorState, Loading, Modal, notify, toast } from "../../components/ui";
 import { fmtDate, L, t } from "../../i18n";
 import { api } from "../../lib/api";
 import { classBg, isTeacherRole, useClass, type Announcement, type ClassItem, type Person } from "../../lib/classroom";
 import { AttendanceTab } from "./Attendance";
-import { ClassFormModal } from "./Classes";
 import { Comments } from "./Comments";
 import { LessonsTab } from "./Lessons";
 import { ProgressTab } from "./Progress";
@@ -95,7 +95,6 @@ function ClassCode({ c }: { c: ClassItem }) {
 
 function ClassMenu({ c }: { c: ClassItem }) {
   const [open, setOpen] = useState(false);
-  const [edit, setEdit] = useState(false);
   const [saveAs, setSaveAs] = useState(false);
   const qc = useQueryClient();
   const nav = useNavigate();
@@ -121,13 +120,12 @@ function ClassMenu({ c }: { c: ClassItem }) {
       <button className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={t("class.edit")} onClick={() => setOpen((o) => !o)}><MoreVertical size={20} /></button>
       {open && (
         <div className="menu-pop" role="menu" style={{ right: 0, left: "auto" }}>
-          <button className="mi" role="menuitem" onClick={() => (setEdit(true), setOpen(false))}><Pencil size={16} /> {tpl ? t("tpl.edit") : t("class.edit")}</button>
+          <button className="mi" role="menuitem" onClick={() => nav(`/learn/classes/${c.id}/edit`)}><Pencil size={16} /> {tpl ? t("tpl.edit") : t("class.edit")}</button>
           {!tpl && (can("class.create") || can("class.manage_all")) && <button className="mi" role="menuitem" onClick={() => (setSaveAs(true), setOpen(false))}><LayoutTemplate size={16} /> {t("tpl.saveAs")}</button>}
           {!tpl && <button className="mi" role="menuitem" onClick={() => (archive.mutate(), setOpen(false))}>{c.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />} {c.archived ? t("class.unarchive") : t("class.archive")}</button>}
-          {(c.owner_id === me?.id || c.role === "admin") && <button className="mi" role="menuitem" style={{ color: "var(--danger)" }} onClick={() => window.confirm(`${tpl ? t("tpl.delete") : t("class.delete")}?`) && del.mutate()}><Trash2 size={16} /> {tpl ? t("tpl.delete") : t("class.delete")}</button>}
+          {(c.owner_id === me?.id || c.role === "admin") && <button className="mi" role="menuitem" style={{ color: "var(--danger)" }} onClick={() => void confirmDialog(`${tpl ? t("tpl.delete") : t("class.delete")}?`, { danger: true }).then((ok) => ok && del.mutate())}><Trash2 size={16} /> {tpl ? t("tpl.delete") : t("class.delete")}</button>}
         </div>
       )}
-      {edit && <ClassFormModal cls={c} onClose={() => setEdit(false)} />}
       {saveAs && <SaveAsTemplate c={c} onClose={() => setSaveAs(false)} />}
     </div>
   );
@@ -140,15 +138,14 @@ function SaveAsTemplate({ c, onClose }: { c: ClassItem; onClose: () => void }) {
   const [en, setEn] = useState(c.name_en);
   const m = useMutation({
     mutationFn: () => api<{ id: string }>(`/classes/${c.id}/template`, { body: { name_la: la, name_en: en } }),
-    onSuccess: (r) => (void qc.invalidateQueries({ queryKey: ["templates"] }), toast(t("tpl.saved")), onClose(), nav(`/learn/classes/${r.id}/lessons`)),
+    onSuccess: (r) => (void qc.invalidateQueries({ queryKey: ["templates"] }), onClose(), notify(t("tpl.saved"), false, { then: () => nav(`/learn/classes/${r.id}/lessons`) })),
+    onError: (e) => notify(errText(e), true),
   });
   return (
     <Modal title={t("tpl.saveAsTitle")} onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("act.cancel")}</button><button className="btn btn-primary" form="tpl-f" disabled={!la.trim() || m.isPending}>{m.isPending ? t("act.saving") : t("tpl.saveAs")}</button></>}>
       <form id="tpl-f" className="stack" onSubmit={(e) => (e.preventDefault(), m.mutate())}>
-        {m.isError && <Alert>{errText(m.error)}</Alert>}
         <p className="muted" style={{ margin: 0 }}>{t("tpl.saveAsHint")}</p>
-        <TextInput label={`${t("class.name")} (ລາວ)`} value={la} onChange={(e) => setLa(e.target.value)} required lang="lo" />
-        <TextInput label={`${t("class.name")} (English)`} value={en} onChange={(e) => setEn(e.target.value)} lang="en" />
+        <BiField label={t("class.name")} la={la} en={en} onChange={(l, v) => (l === "la" ? setLa(v) : setEn(v))} required autoFocus />
       </form>
     </Modal>
   );
@@ -184,7 +181,7 @@ function Stream({ c }: { c: ClassItem }) {
             <div className="post-head">
               <Avatar name={L(a, "name")} photo={a.photo_key} />
               <div style={{ flex: 1 }}><b>{L(a, "name")}</b><small>{fmtDate(a.created_at, { withTime: true })}</small></div>
-              {teacher && <button className="icon-btn" aria-label={t("act.delete")} onClick={() => window.confirm(`${t("act.delete")}?`) && del.mutate(a.id)}><Trash2 size={16} /></button>}
+              {teacher && <button className="icon-btn" aria-label={t("act.delete")} onClick={() => void confirmDialog(`${t("act.delete")}?`, { danger: true }).then((ok) => ok && del.mutate(a.id))}><Trash2 size={16} /></button>}
             </div>
             <div className="post-body">{a.body}</div>
             <div style={{ borderTop: "1px solid var(--line)", marginTop: 16, paddingTop: 12 }}>
@@ -221,7 +218,7 @@ function People({ c }: { c: ClassItem }) {
               <b style={{ display: "block" }}>{L(p, "name")}</b>
               {teacher && <small className="muted">{[p.login_id, p.email].filter(Boolean).join(" · ")}</small>}
             </div>
-            {teacher && p.id !== c.owner_id && <button className="icon-btn" aria-label={t("people.remove")} title={t("people.remove")} onClick={() => window.confirm(`${t("people.remove")}?`) && remove.mutate(p.id)}><UserMinus size={18} /></button>}
+            {teacher && p.id !== c.owner_id && <button className="icon-btn" aria-label={t("people.remove")} title={t("people.remove")} onClick={() => void confirmDialog(`${t("people.remove")}?`, { danger: true }).then((ok) => ok && remove.mutate(p.id))}><UserMinus size={18} /></button>}
           </div>
         ))}
       </section>

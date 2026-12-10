@@ -3,6 +3,7 @@ import { Archive, BookOpen, Copy, LayoutTemplate, Plus, UserPlus, Users } from "
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
+import { BiField } from "../../components/editor";
 import { Alert, errText, TextInput } from "../../components/form";
 import { Empty, Loading, Modal, toast } from "../../components/ui";
 import { L, t } from "../../i18n";
@@ -40,13 +41,12 @@ export function ClassCard({ c }: { c: ClassItem }) {
 /** "Join a class" for students, "Create class" for teachers. */
 export function JoinOrCreate() {
   const { can } = useAuth();
-  const [open, setOpen] = useState<"join" | "create" | null>(null);
+  const [open, setOpen] = useState(false);
   return (
     <div className="row" style={{ flexWrap: "wrap" }}>
-      {can("class.join") && <button className="btn btn-outline" onClick={() => setOpen("join")}><UserPlus size={18} /> {t("class.join")}</button>}
-      {(can("class.create") || can("class.manage_all")) && <button className="btn btn-primary" onClick={() => setOpen("create")}><Plus size={18} /> {t("class.create")}</button>}
-      {open === "join" && <JoinModal onClose={() => setOpen(null)} />}
-      {open === "create" && <ClassFormModal onClose={() => setOpen(null)} />}
+      {can("class.join") && <button className="btn btn-outline" onClick={() => setOpen(true)}><UserPlus size={18} /> {t("class.join")}</button>}
+      {(can("class.create") || can("class.manage_all")) && <Link className="btn btn-primary" to="/learn/classes/new"><Plus size={18} /> {t("class.create")}</Link>}
+      {open && <JoinModal onClose={() => setOpen(false)} />}
     </div>
   );
 }
@@ -66,97 +66,18 @@ function JoinModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title={t("class.join")} onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("act.cancel")}</button><button className="btn btn-primary" form="join-f" disabled={code.length < 4 || m.isPending}>{t("class.joinSubmit")}</button></>}>
       <form id="join-f" className="stack" onSubmit={(e) => (e.preventDefault(), m.mutate())}>
-        {m.isError && <Alert>{errText(m.error)}</Alert>}
         <TextInput label={t("class.joinCode")} hint={t("dash.joinHint")} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12))} className="input code-input" autoFocus autoCapitalize="characters" />
       </form>
     </Modal>
   );
 }
 
-const COLORS = ["#7a1f2e", "#1f4e79", "#2f6b3a", "#8a4b0f", "#5b2a6e", "#0f6b6b", "#374151"];
-
-/**
- * Create or edit a class, or (template) a lesson template. A new class may start from a template:
- * its sections, lessons and files are copied as drafts.
- */
-export function ClassFormModal({ onClose, cls, template = false, fromTemplate = "" }: { onClose: () => void; cls?: ClassItem; template?: boolean; fromTemplate?: string }) {
-  const qc = useQueryClient();
-  const nav = useNavigate();
-  const isTemplate = template || !!cls?.is_template;
-  const pickTemplate = !cls && !isTemplate;
-  const templates = useTemplates(pickTemplate);
-  const [templateId, setTemplateId] = useState(fromTemplate);
-  const [f, setF] = useState({
-    name_la: cls?.name_la ?? "",
-    name_en: cls?.name_en ?? "",
-    description_la: cls?.description_la ?? "",
-    description_en: cls?.description_en ?? "",
-    academic_year: cls?.academic_year ?? "",
-    track: cls?.track ?? "",
-    color: cls?.color ?? COLORS[0]!,
-  });
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const m = useMutation({
-    mutationFn: () => {
-      const body = { ...f, academic_year: f.academic_year || null, track: f.track || null, cover_key: cls?.cover_key ?? null };
-      if (cls) return api(`/classes/${cls.id}`, { method: "PUT", body: { ...body, archived: cls.archived } });
-      if (isTemplate) return api<{ id: string }>("/templates", { body });
-      return api<ClassItem>("/classes", { body: { ...body, template_id: templateId || null } });
-    },
-    onSuccess: (r) => {
-      void qc.invalidateQueries({ queryKey: ["classes"] });
-      void qc.invalidateQueries({ queryKey: ["class"] });
-      void qc.invalidateQueries({ queryKey: ["templates"] });
-      toast(t("profile.saved"));
-      onClose();
-      // A template opens on its lessons, which is where it is built; a class copied from one too.
-      if (!cls && r) nav(`/learn/classes/${(r as { id: string }).id}${isTemplate || templateId ? "/lessons" : ""}`);
-    },
-  });
-  return (
-    <Modal wide title={isTemplate ? (cls ? t("tpl.edit") : t("tpl.new")) : cls ? t("class.edit") : t("class.create")} onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("act.cancel")}</button><button className="btn btn-primary" form="class-f" disabled={!f.name_la || m.isPending}>{m.isPending ? t("act.saving") : t("act.save")}</button></>}>
-      <form id="class-f" className="form-grid" onSubmit={(e) => (e.preventDefault(), m.mutate())}>
-        {m.isError && <div className="full"><Alert>{errText(m.error)}</Alert></div>}
-        {pickTemplate && (templates.data?.length ?? 0) > 0 && (
-          <div className="field full">
-            <label htmlFor="c-tpl">{t("tpl.start")}</label>
-            <select id="c-tpl" className="select" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
-              <option value="">{t("tpl.none")}</option>
-              {templates.data!.map((x) => <option key={x.id} value={x.id}>{L(x, "name")} · {t("tpl.lessons", { n: x.all_lessons })}</option>)}
-            </select>
-            {templateId && <span className="hint">{t("tpl.startHint")}</span>}
-          </div>
-        )}
-        <TextInput label={`${t("class.name")} (ລາວ)`} value={f.name_la} onChange={set("name_la")} required autoFocus lang="lo" />
-        <TextInput label={`${t("class.name")} (English)`} value={f.name_en} onChange={set("name_en")} lang="en" />
-        <div className="field full">
-          <label htmlFor="cd-la">{t("class.description")} (ລາວ)</label>
-          <textarea id="cd-la" className="textarea" style={{ minHeight: 80 }} value={f.description_la} onChange={set("description_la")} lang="lo" />
-        </div>
-        {!isTemplate && (
-          <>
-            <TextInput label={t("class.year")} placeholder="2026–2027" value={f.academic_year} onChange={set("academic_year")} />
-            <GroupSelect value={f.track} onChange={(v) => setF((x) => ({ ...x, track: v }))} />
-          </>
-        )}
-        <div className="field full">
-          <span className="label">{t("class.color")}</span>
-          <div className="row" role="radiogroup" aria-label={t("class.color")}>
-            {COLORS.map((c) => (
-              <button type="button" key={c} role="radio" aria-checked={f.color === c} aria-label={c} onClick={() => setF((x) => ({ ...x, color: c }))}
-                style={{ width: 36, height: 36, borderRadius: "50%", background: c, border: f.color === c ? "3px solid var(--text)" : "3px solid transparent", outline: "2px solid var(--panel)", outlineOffset: -5, cursor: "pointer" }} />
-            ))}
-          </div>
-        </div>
-      </form>
-    </Modal>
-  );
-}
+export const COLORS = ["#7a1f2e", "#1f4e79", "#2f6b3a", "#8a4b0f", "#5b2a6e", "#0f6b6b", "#374151"];
 
 const NEW_GROUP = "__new";
 
 /** The class's group. Whoever may manage settings can add a group right here (Settings → Groups has the full list). */
-function GroupSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function GroupSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { can } = useAuth();
   const qc = useQueryClient();
   const site = useSite();
@@ -193,8 +114,7 @@ function GroupSelect({ value, onChange }: { value: string; onChange: (v: string)
       </select>
       {adding && (
         <div className="stack" style={{ gap: 8, marginTop: 8, padding: 12, border: "1px solid var(--line)", borderRadius: 12 }}>
-          <input className="input" placeholder={t("group.nameLa")} aria-label={t("group.nameLa")} value={la} onChange={(e) => setLa(e.target.value)} lang="lo" autoFocus />
-          <input className="input" placeholder={t("group.nameEn")} aria-label={t("group.nameEn")} value={en} onChange={(e) => setEn(e.target.value)} lang="en" />
+          <BiField label={t("group.new")} la={la} en={en} onChange={(l, v) => (l === "la" ? setLa(v) : setEn(v))} required autoFocus />
           <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(false)}>{t("act.cancel")}</button>
             <button type="button" className="btn btn-primary btn-sm" disabled={!la.trim() || add.isPending} onClick={() => add.mutate()}><Plus size={16} /> {t("group.add")}</button>
@@ -231,17 +151,14 @@ function TemplateCard({ c, onUse }: { c: ClassItem; onUse: () => void }) {
 
 function TemplatesView() {
   const q = useTemplates();
-  const [creating, setCreating] = useState(false);
-  const [using, setUsing] = useState<string | null>(null);
+  const nav = useNavigate();
   return (
     <>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
         <p className="muted" style={{ margin: 0, maxWidth: 640 }}>{t("tpl.hint")}</p>
-        <button className="btn btn-outline" onClick={() => setCreating(true)}><Plus size={18} /> {t("tpl.new")}</button>
+        <Link className="btn btn-outline" to="/learn/classes/new?template=1"><Plus size={18} /> {t("tpl.new")}</Link>
       </div>
-      {q.isLoading ? <Loading rows={2} /> : !q.data?.length ? <div className="panel"><Empty text={t("tpl.empty")} /></div> : <div className="grid grid-3">{q.data.map((c) => <TemplateCard key={c.id} c={c} onUse={() => setUsing(c.id)} />)}</div>}
-      {creating && <ClassFormModal template onClose={() => setCreating(false)} />}
-      {using && <ClassFormModal fromTemplate={using} onClose={() => setUsing(null)} />}
+      {q.isLoading ? <Loading rows={2} /> : !q.data?.length ? <div className="panel"><Empty text={t("tpl.empty")} /></div> : <div className="grid grid-3">{q.data.map((c) => <TemplateCard key={c.id} c={c} onUse={() => nav(`/learn/classes/new?from=${c.id}`)} />)}</div>}
     </>
   );
 }

@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Shield, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, errText } from "../../components/form";
-import { Loading, toast } from "../../components/ui";
+import { BiField } from "../../components/editor";
+import { Loading, toast, confirmDialog } from "../../components/ui";
 import { L, t, type Key } from "../../i18n";
 import { api } from "../../lib/api";
 import { MODULES } from "./Content";
@@ -63,9 +64,7 @@ function RoleEditor({ role, perms, onSaved }: { role: Role | null; perms: Perms;
   return (
     <section className="panel">
       <div className="form-grid" style={{ marginBottom: 20 }}>
-        {(save.error || del.error) && <div className="full"><Alert>{errText(save.error ?? del.error)}</Alert></div>}
-        <div className="field"><label htmlFor="rn-la">{t("roles.name")}<span className="lang-tag">ລາວ</span></label><input id="rn-la" className="input" value={name.la} onChange={(e) => setName({ ...name, la: e.target.value })} /></div>
-        <div className="field"><label htmlFor="rn-en">{t("roles.name")}<span className="lang-tag">EN</span></label><input id="rn-en" className="input" value={name.en} onChange={(e) => setName({ ...name, en: e.target.value })} /></div>
+        <div className="full"><BiField label={t("roles.name")} la={name.la} en={name.en} onChange={(l, v) => setName((x) => ({ ...x, [l]: v }))} required /></div>
       </div>
       {isAdmin && <Alert tone="info">{t("roles.adminAll")}</Alert>}
       <fieldset disabled={isAdmin} style={{ border: 0, padding: 0, margin: 0 }}>
@@ -92,7 +91,7 @@ function RoleEditor({ role, perms, onSaved }: { role: Role | null; perms: Perms;
         </div>
       </fieldset>
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 20, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
-        {role && !role.builtin && <button className="btn btn-ghost" style={{ color: "var(--danger)", marginRight: "auto" }} onClick={() => window.confirm(`${t("roles.delete")}?`) && del.mutate()}><Trash2 size={16} /> {t("roles.delete")}</button>}
+        {role && !role.builtin && <button className="btn btn-ghost" style={{ color: "var(--danger)", marginRight: "auto" }} onClick={() => void confirmDialog(`${t("roles.delete")}?`, { danger: true }).then((ok) => ok && del.mutate())}><Trash2 size={16} /> {t("roles.delete")}</button>}
         <button className="btn btn-primary" disabled={!name.la || !name.en || save.isPending} onClick={() => save.mutate()}>{save.isPending ? t("act.saving") : t("act.save")}</button>
       </div>
     </section>
