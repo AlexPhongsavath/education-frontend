@@ -8,7 +8,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 
 export interface TreeItem {
   id: string;
-  type: string;
+  type?: string;
   parent?: string | undefined;
 }
 
@@ -78,8 +78,9 @@ const EDGE = 70; // px from the top or bottom where dragging scrolls the list
 /**
  * Drag state for a list of rows. Put `rowRef(id)` on each row and `grip(i)` on each row’s handle;
  * render `list` (the preview while dragging). `dragging(id)`: the rows being moved.
+ * `flat`: a plain list (no nesting), rows only move up and down.
  */
-export function useMenuDrag<T extends TreeItem>(items: T[], onChange: (items: T[]) => void) {
+export function useMenuDrag<T extends TreeItem>(items: T[], onChange: (items: T[]) => void, { flat = false }: { flat?: boolean } = {}) {
   const rows = useRef(new Map<string, HTMLElement>());
   const live = useRef<Drag<T> | null>(null);
   const [drag, setDrag] = useState<Drag<T> | null>(null);
@@ -89,7 +90,7 @@ export function useMenuDrag<T extends TreeItem>(items: T[], onChange: (items: T[
     const d = live.current;
     if (!d) return;
     const dx = d.x - d.startX;
-    const want: 0 | 1 = dx > STEP ? 1 : dx < -STEP ? 0 : d.depth;
+    const want: 0 | 1 = flat ? 0 : dx > STEP ? 1 : dx < -STEP ? 0 : d.depth;
     const y = d.y + d.scroller.scrollTop;
     const slot = d.mids.filter((m) => m < y).length;
     const block = items.filter((it) => d.ids.has(it.id));

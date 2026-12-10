@@ -69,6 +69,7 @@ export const en = {
   "home.classroomText": "Lessons, videos and documents from your teachers, and QR attendance for on-site classes.",
   "home.classroomCta": "Go to my classes",
   "home.noEvents": "No upcoming events.",
+  "home.welcome": "Welcome to {name}",
 
   // about
   "about.history": "History",
@@ -85,6 +86,7 @@ export const en = {
   // residents
   "residents.residents": "Residents",
   "residents.interns": "Interns",
+  "residents.other": "Other",
   "residents.year": "Year {n}",
   "residents.cohort": "Class of {n}",
   "residents.portalTitle": "Residents' area",

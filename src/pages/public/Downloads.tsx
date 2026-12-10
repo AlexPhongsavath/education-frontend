@@ -2,7 +2,7 @@ import { Download, FileText, Lock } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
-import { Empty, ErrorState, Loading, PageHead } from "../../components/ui";
+import { Empty, ErrorState, FilterTabs, Loading, PageHead, SearchBox, useDebounced } from "../../components/ui";
 import { L, t, type Key } from "../../i18n";
 import { api, mediaUrl } from "../../lib/api";
 import { usePosts } from "../../lib/posts";
@@ -18,7 +18,9 @@ const CATS: { id: string; key: Key }[] = [
 export function DownloadsPage({ title }: { title: string }) {
   const { me } = useAuth();
   const [cat, setCat] = useState<string | null>(null);
-  const q = usePosts("document", { limit: 100, category: cat });
+  const [text, setText] = useState("");
+  const search = useDebounced(text);
+  const q = usePosts("document", { limit: 100, category: cat, q: search });
   // Protected files: the public list hides the file; a signed-in member gets it from the admin-free member endpoint.
   const open = async (p: Post) => {
     const full = p.protected ? await api<Post>(`/member/documents/${p.id}`) : p;
@@ -27,13 +29,15 @@ export function DownloadsPage({ title }: { title: string }) {
   };
   return (
     <>
-      <PageHead title={title} />
+      <PageHead title={title}>
+        <SearchBox value={text} onChange={setText} />
+      </PageHead>
       <section className="section">
         <div className="container" style={{ maxWidth: 960 }}>
-          <div className="chips">
+          <FilterTabs>
             <button className="chip" aria-pressed={cat === null} onClick={() => setCat(null)}>{t("common.all")}</button>
             {CATS.map((c) => <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{t(c.key)}</button>)}
-          </div>
+          </FilterTabs>
           {q.isError ? <ErrorState onRetry={() => q.refetch()} /> : !q.data ? <Loading rows={3} height={80} /> : q.data.items.length === 0 ? <Empty /> : (
             <div className="rows">
               {q.data.items.map((p) => {

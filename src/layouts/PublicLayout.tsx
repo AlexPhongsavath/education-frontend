@@ -1,5 +1,5 @@
 import { ChevronDown, Expand, Facebook, GraduationCap, LayoutDashboard, LogIn, Mail, MapPin, Menu, Moon, Phone, Shrink, Sun, X, Youtube } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/auth";
 import { Modal } from "../components/ui";
@@ -7,7 +7,7 @@ import { getLocale, L, setLocale, t, type Key } from "../i18n";
 import { api, mediaUrl } from "../lib/api";
 import { useSite } from "../lib/site";
 import { useFullscreen } from "../lib/fullscreen";
-import { useMenu } from "../lib/menu";
+import { useMenu, type NavItem } from "../lib/menu";
 import { useSchoolTheme, useThemeMode } from "../lib/theme";
 import type { Home } from "../lib/types";
 import { useQuery } from "@tanstack/react-query";
@@ -99,6 +99,50 @@ function Popup() {
         </p>
       )}
     </Modal>
+  );
+}
+
+/**
+ * The phone menu. A group (an item with pages under it) folds: it starts closed each time the menu opens,
+ * and its chevron opens and closes it. A heading folds from its whole row; an item that is also a page
+ * keeps its link and folds from the chevron. A closed group holding the current page is marked.
+ */
+function DrawerNav({ nav, here }: { nav: NavItem[]; here: (to: string) => boolean }) {
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const base = useId();
+  const toggle = (i: number) => setOpen((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; });
+  return (
+    <nav>
+      {nav.map((n, i) => {
+        const key = n.to + n.label;
+        if (!n.children.length) {
+          return n.heading ? <div key={key} className="drawer-h">{n.label}</div> : <NavLink key={key} to={n.to} end={n.to === "/"}>{n.label}</NavLink>;
+        }
+        const isOpen = open.has(i);
+        const id = `${base}-${i}`;
+        const inside = n.children.some((c) => here(c.to));
+        const chevron = <ChevronDown className="drawer-chev" size={20} aria-hidden="true" />;
+        return (
+          <div key={key} className={`drawer-group${inside ? " inside" : ""}`} data-open={isOpen}>
+            {n.heading ? (
+              <button type="button" className="drawer-row" aria-expanded={isOpen} aria-controls={id} onClick={() => toggle(i)}>
+                <span>{n.label}</span>{chevron}
+              </button>
+            ) : (
+              <div className="drawer-row split">
+                <NavLink to={n.to}>{n.label}</NavLink>
+                <button type="button" className="drawer-fold" aria-label={n.label} aria-expanded={isOpen} aria-controls={id} onClick={() => toggle(i)}>{chevron}</button>
+              </div>
+            )}
+            <div id={id} className="drawer-body" inert={!isOpen}>
+              <div className="drawer-inner">
+                {n.children.map((c) => <NavLink key={c.to} to={c.to} className="sub">{c.label}</NavLink>)}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -245,24 +289,7 @@ export function PublicLayout() {
                 <X size={22} />
               </button>
             </header>
-            <nav>
-              {NAV.map((n) => (
-                <div key={n.to + n.label}>
-                  {n.heading ? (
-                    <div className="drawer-h">{n.label}</div>
-                  ) : (
-                    <NavLink to={n.to} end={n.to === "/"}>
-                      {n.label}
-                    </NavLink>
-                  )}
-                  {n.children.map((c) => (
-                    <NavLink key={c.to} to={c.to} className="sub">
-                      {c.label}
-                    </NavLink>
-                  ))}
-                </div>
-              ))}
-            </nav>
+            <DrawerNav nav={NAV} here={here} />
           </aside>
         </>
       )}

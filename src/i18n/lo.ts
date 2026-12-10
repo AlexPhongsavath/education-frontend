@@ -66,6 +66,7 @@ export const lo: Record<Key, string> = {
   "home.classroomText": "ບົດຮຽນ, ວິດີໂອ ແລະ ເອກະສານຈາກອາຈານ, ພ້ອມການກວດກາການເຂົ້າຮຽນດ້ວຍ QR ສຳລັບຫ້ອງຮຽນຕົວຈິງ.",
   "home.classroomCta": "ໄປທີ່ຫ້ອງຮຽນຂອງຂ້ອຍ",
   "home.noEvents": "ບໍ່ມີກິດຈະກຳທີ່ຈະມາເຖິງ.",
+  "home.welcome": "ຍິນດີຕ້ອນຮັບສູ່{name}",
 
   "about.history": "ປະຫວັດຄວາມເປັນມາ",
   "about.vision": "ວິໄສທັດ",
@@ -79,6 +80,7 @@ export const lo: Record<Key, string> = {
 
   "residents.residents": "ແພດສະເພາະທາງ",
   "residents.interns": "ແພດຝຶກຫັດ",
+  "residents.other": "ອື່ນໆ",
   "residents.year": "ປີ {n}",
   "residents.cohort": "ລຸ້ນ {n}",
   "residents.portalTitle": "ພື້ນທີ່ສະມາຊິກ",

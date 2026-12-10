@@ -13,6 +13,15 @@ import type { Home as HomeData } from "../../lib/types";
 
 const HERO_MS = 5000;
 
+/** The first ~280 characters of a text, cut at a word or sentence break. */
+function clip(text: string, max = 280): string {
+  const s = text.trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const at = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("."));
+  return `${(at > max * 0.6 ? cut.slice(0, at) : cut).trimEnd()}…`;
+}
+
 function Hero({ data }: { data: HomeData }) {
   const site = useSite().data;
   const slides = data.banners.length
@@ -103,6 +112,9 @@ export function HomePage() {
   if (q.isError) return <ErrorState onRetry={() => q.refetch()} />;
   const d = q.data;
   const h = site?.home;
+  // A school that hasn't written its home intro yet: greet with its name and the start of its About history.
+  const introTitle = L(h, "intro_title") || (site ? t("home.welcome", { name: L(site.site, "name") }) : "");
+  const introText = L(h, "intro") || clip(L(site?.about, "history")) || L(site?.site, "parent");
   return (
     <>
       {d ? <Hero data={d} /> : <div className="hero" style={{ minHeight: 440 }} />}
@@ -111,8 +123,8 @@ export function HomePage() {
         <div className="container intro">
           <div>
             <span className="eyebrow">{menu.label("about")}</span>
-            <h2>{L(h, "intro_title")}</h2>
-            <p>{L(h, "intro")}</p>
+            <h2>{introTitle}</h2>
+            {introText && <p>{introText}</p>}
             {menu.on("about") && (
               <Link to="/about" className="link-more">
                 {t("common.readMore")} <ArrowRight size={16} />

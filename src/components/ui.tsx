@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
 import { initials } from "./content";
@@ -109,7 +109,7 @@ export function Pattern({ id = "p" }: { id?: string }) {
   );
 }
 
-export function PageHead({ title, sub, crumbs }: { title: string; sub?: string; crumbs?: ReactNode }) {
+export function PageHead({ title, sub, crumbs, children }: { title: string; sub?: string; crumbs?: ReactNode; children?: ReactNode }) {
   return (
     <header className="page-head">
       <Pattern id="ph" />
@@ -117,6 +117,7 @@ export function PageHead({ title, sub, crumbs }: { title: string; sub?: string; 
         {crumbs && <div className="crumbs">{crumbs}</div>}
         <h1>{title}</h1>
         {sub && <p>{sub}</p>}
+        {children}
       </div>
     </header>
   );
@@ -169,4 +170,30 @@ export function Avatar({ name, photo, size = 40 }: { name: string; photo?: strin
       {photo ? <img src={`/api/media/${photo}`} alt="" /> : initials(name)}
     </span>
   );
+}
+
+/** The text typed in a search box, trimmed and settled for `ms` (so each key press doesn't fetch). */
+export function useDebounced(text: string, ms = 300): string {
+  const [v, setV] = useState(text.trim());
+  useEffect(() => {
+    const id = setTimeout(() => setV(text.trim()), ms);
+    return () => clearTimeout(id);
+  }, [text, ms]);
+  return v;
+}
+
+/** The search box of a list page; it goes in the page head (PageHead children). */
+export function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="search head-search">
+      <span className="sr-only">{t("common.search")}</span>
+      <Search size={18} />
+      <input className="input" type="search" placeholder={t("common.searchPlaceholder")} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+/** Filter chips shown as underlined tabs, centred over a full-width line. */
+export function FilterTabs({ children, role = "group" }: { children: ReactNode; role?: string }) {
+  return <div className="tabs-bar" role={role}>{children}</div>;
 }
