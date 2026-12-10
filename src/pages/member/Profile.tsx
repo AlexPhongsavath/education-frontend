@@ -7,6 +7,7 @@ import { Avatar, Modal, toast } from "../../components/ui";
 import { L, t } from "../../i18n";
 import { api, setToken } from "../../lib/api";
 import { uploadFile } from "../../lib/classroom";
+import { useFileDrop } from "../../components/upload";
 import { useSite } from "../../lib/site";
 import type { Me } from "../../lib/types";
 
@@ -19,6 +20,8 @@ export function ProfilePage() {
   const [pw, setPw] = useState({ current: "", password: "", confirm: "" });
   const [emailOpen, setEmailOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoDrop = useFileDrop(([file]) => void onPhoto(file), { images: true, paste: true, disabled: photoBusy });
   const save = useMutation({ mutationFn: () => api("/me", { method: "PUT", body: { ...f, phone: f.phone || null, photo_key: photo } }), onSuccess: () => (void refresh(), toast(t("profile.saved"))), onError: (e) => toast(errText(e), true) });
   const pass = useMutation({
     mutationFn: () => {
@@ -32,11 +35,15 @@ export function ProfilePage() {
   const track = site.data?.tracks.find((x) => x.id === me.track);
   const onPhoto = async (file?: File) => {
     if (!file) return;
+    setPhotoBusy(true);
     try {
       const info = await uploadFile(file, { visibility: "members" });
       setPhoto(info.id);
     } catch (e) {
       toast(e instanceof Error ? e.message : errText(e), true);
+    } finally {
+      setPhotoBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
     }
   };
 
@@ -46,7 +53,13 @@ export function ProfilePage() {
       <div className="stack">
         <section className="panel">
           <div className="row" style={{ gap: 20, marginBottom: 20, flexWrap: "wrap" }}>
-            <div style={{ position: "relative" }}>
+            <div
+              className={`avatar-drop${photoDrop.over ? " drop-on" : ""}${photoBusy ? " busy" : ""}`}
+              tabIndex={0}
+              aria-label={`${t("profile.changePhoto")}: ${t("upload.hint")}`}
+              title={t("upload.hint")}
+              {...photoDrop.bind}
+            >
               <Avatar name={L(me, "name")} photo={photo} size={96} />
               <button className="icon-btn" onClick={() => fileRef.current?.click()} aria-label={t("profile.changePhoto")} style={{ position: "absolute", right: -4, bottom: -4, background: "var(--primary)", color: "var(--on-primary)", borderRadius: "50%", width: 36, height: 36 }}><Camera size={18} /></button>
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void onPhoto(e.target.files?.[0])} />

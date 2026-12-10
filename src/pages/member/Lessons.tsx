@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, errText, TextInput } from "../../components/form";
 import { Empty, ErrorState, Loading, Modal, toast } from "../../components/ui";
+import { useFileDrop } from "../../components/upload";
 import { fmtDate, L, t } from "../../i18n";
 import { api, mediaUrl } from "../../lib/api";
 import { driveEmbed, fmtSize, isTeacherRole, uploadFile, useClass, useLessons, youtubeId, type ClassItem, type Lesson, type Material, type MaterialKind, type Section } from "../../lib/classroom";
@@ -156,6 +157,7 @@ function LessonEditor({ c, sections, lesson, onClose }: { c: ClassItem; sections
       if (fileRef.current) fileRef.current.value = "";
     }
   };
+  const drop = useFileDrop((files) => void (async () => { for (const file of files) await onFile(file); })(), { multiple: true, disabled: !!upload });
   const addUrl = () => {
     if (!adding) return;
     setMats((m) => [...m, { kind: adding, title: "", url: url.trim(), file: null }]);
@@ -177,7 +179,7 @@ function LessonEditor({ c, sections, lesson, onClose }: { c: ClassItem; sections
         <div className="field full"><label htmlFor="lb-la">{t("lesson.body")} (ລາວ)</label><textarea id="lb-la" className="textarea" style={{ minHeight: 90 }} value={f.body_la} onChange={set("body_la")} /></div>
         <div className="field full"><label htmlFor="lb-en">{t("lesson.body")} (English)</label><textarea id="lb-en" className="textarea" style={{ minHeight: 70 }} value={f.body_en} onChange={set("body_en")} /></div>
 
-        <div className="field full">
+        <div className={`field full drop-zone${drop.over ? " drop-on" : ""}`} {...drop.bind}>
           <span className="label">{t("lesson.materials")}</span>
           {mats.map((m, i) => (
             <div key={i} className="mat">
@@ -211,6 +213,7 @@ function LessonEditor({ c, sections, lesson, onClose }: { c: ClassItem; sections
             <button type="button" className="chip" onClick={() => pick("drive")}><HardDrive size={16} /> {t("lesson.addDrive")}</button>
             <button type="button" className="chip" onClick={() => pick("link")}><Link2 size={16} /> {t("lesson.addLink")}</button>
           </div>
+          <small className="muted">{t("upload.dropFiles")}</small>
           <input ref={fileRef} type="file" hidden accept={adding === "video" ? "video/*" : undefined} onChange={(e) => void onFile(e.target.files?.[0])} />
         </div>
 

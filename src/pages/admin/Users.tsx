@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useAuth } from "../../auth/auth";
 import { Alert, errText, TextInput } from "../../components/form";
 import { Avatar, Empty, Loading, Modal, Pager, toast } from "../../components/ui";
+import { useFileDrop } from "../../components/upload";
 import { fmtDate, L, t } from "../../i18n";
 import { api, ApiError } from "../../lib/api";
 import { useSite } from "../../lib/site";
@@ -220,6 +221,10 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     });
     setRows(out);
   };
+  const sheetDrop = useFileDrop(([file]) => {
+    if (!file?.name.toLowerCase().endsWith(".xlsx")) return toast(t("upload.notSheet"), true);
+    void read(file);
+  });
   const imp = useMutation({
     mutationFn: () => api<{ imported: number }>("/admin/users/import", { body: { rows } }),
     onSuccess: (r) => (setMsg(t("users.imported", { n: r.imported })), setRows(null)),
@@ -229,10 +234,11 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     <Modal wide title={t("users.import")} onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("common.close")}</button>{rows && rows.length > 0 && <button className="btn btn-primary" disabled={imp.isPending} onClick={() => imp.mutate()}><Upload size={16} /> {t("users.importNow", { n: rows.length })}</button>}</>}>
       <div className="stack">
         <p className="muted" style={{ margin: 0 }}>{t("users.importHint")}</p>
-        <div className="row" style={{ flexWrap: "wrap" }}>
+        <div className={`row drop-zone${sheetDrop.over ? " drop-on" : ""}`} style={{ flexWrap: "wrap" }} {...sheetDrop.bind}>
           <button className="btn btn-outline" onClick={() => void template()}><Download size={18} /> {t("users.template")}</button>
           <button className="btn btn-primary" onClick={() => ref.current?.click()}><FileSpreadsheet size={18} /> {t("users.chooseSheet")}</button>
           <input ref={ref} type="file" hidden accept=".xlsx" onChange={(e) => void read(e.target.files?.[0])} />
+          <small className="muted">{t("upload.dropFile")}</small>
         </div>
         {msg && <Alert tone="good">{msg}</Alert>}
         {rows && rows.length === 0 && <Alert tone="warn">{t("users.noRows")}</Alert>}

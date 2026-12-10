@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen, CalendarDays, GraduationCap, Hospital, LayoutGrid, QrCode } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { EventItem, PostCard } from "../../components/content";
 import { Empty, ErrorState, Loading, Pattern, SectionHead } from "../../components/ui";
@@ -11,22 +11,53 @@ import { usePosts } from "../../lib/posts";
 import { useSite } from "../../lib/site";
 import type { Home as HomeData } from "../../lib/types";
 
+const HERO_MS = 5000;
+
 function Hero({ data }: { data: HomeData }) {
   const site = useSite().data;
   const slides = data.banners.length
     ? data.banners
     : [{ id: "x", title_la: site?.site.name_la ?? "", title_en: site?.site.name_en ?? "", summary_la: site?.site.parent_la ?? "", summary_en: site?.site.parent_en ?? "", image_key: null, url: null }];
-  const [i, setI] = useState(0);
+  const count = slides.length;
+  const [{ i, prev, dir }, setPos] = useState({ i: 0, prev: -1, dir: 1 });
   const [paused, setPaused] = useState(false);
+  const go = (n: number, d: number) => setPos((p) => (n === p.i ? p : { i: n, prev: p.i, dir: d }));
+  const next = () => go((i + 1) % count, 1);
+  const back = () => go((i - 1 + count) % count, -1);
+
+  // Auto-advance every HERO_MS; hovering pauses and resumes with the time that was left.
+  const remaining = useRef(HERO_MS);
+  const shownI = useRef(i);
   useEffect(() => {
-    if (slides.length < 2 || paused || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => setI((n) => (n + 1) % slides.length), 7000);
-    return () => clearInterval(id);
-  }, [slides.length, paused]);
+    if (shownI.current !== i) { shownI.current = i; remaining.current = HERO_MS; }
+    if (count < 2 || paused) return;
+    const start = Date.now();
+    const id = setTimeout(() => setPos((p) => ({ i: (p.i + 1) % count, prev: p.i, dir: 1 })), remaining.current);
+    return () => { clearTimeout(id); remaining.current = Math.max(0, remaining.current - (Date.now() - start)); };
+  }, [i, paused, count]);
+
+  const touchX = useRef<number | null>(null);
+  const slideClass = (n: number) =>
+    n === i ? (prev < 0 ? " on" : dir > 0 ? " on in-next" : " on in-prev")
+    : n === prev ? (dir > 0 ? " out-next" : " out-prev") : "";
   return (
-    <section className="hero" aria-roledescription="carousel" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+    <section
+      className={`hero${paused ? " paused" : ""}`}
+      aria-roledescription="carousel"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={(e) => { touchX.current = e.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(e) => {
+        if (touchX.current == null || count < 2) return;
+        const x = e.changedTouches[0]?.clientX;
+        if (x == null) return;
+        const dx = x - touchX.current;
+        touchX.current = null;
+        if (Math.abs(dx) > 50) (dx < 0 ? next : back)();
+      }}
+    >
       {slides.map((b, n) => (
-        <div key={b.id} className={`hero-slide${n === i ? " on" : ""}`} aria-hidden={n !== i} role="group" aria-roledescription="slide">
+        <div key={b.id} className={`hero-slide${slideClass(n)}`} aria-hidden={n !== i} role="group" aria-roledescription="slide">
           <div className={`hero-bg${b.image_key ? " has-img" : ""}`}>{b.image_key && <img src={mediaUrl(b.image_key)} alt="" />}</div>
           {!b.image_key && <Pattern id={`hp${n}`} />}
           <div className="container">
@@ -46,14 +77,16 @@ function Hero({ data }: { data: HomeData }) {
           </div>
         </div>
       ))}
-      {slides.length > 1 && (
-        <div className="hero-dots">
-          <div className="container">
-            {slides.map((b, n) => (
-              <button key={b.id} aria-label={`${n + 1} / ${slides.length}`} aria-current={n === i} onClick={() => setI(n)} />
-            ))}
+      {count > 1 && (
+        <>
+          <div className="hero-dots">
+            <div className="container">
+              {slides.map((b, n) => (
+                <button key={b.id} type="button" aria-label={`${n + 1} / ${count}`} aria-current={n === i} onClick={() => go(n, n > i ? 1 : -1)} />
+              ))}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </section>
   );
