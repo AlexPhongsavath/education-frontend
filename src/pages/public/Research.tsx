@@ -4,13 +4,13 @@ import { Empty, ErrorState, Loading, PageHead } from "../../components/ui";
 import { fmtDate, L, t } from "../../i18n";
 import { usePosts } from "../../lib/posts";
 
-export function ResearchPage() {
+export function ResearchPage({ title }: { title: string }) {
   const [tab, setTab] = useState<"research" | "award">("research");
   const q = usePosts(tab, { limit: 50 });
   const Icon = tab === "research" ? FlaskConical : Award;
   return (
     <>
-      <PageHead title={t("nav.research")} />
+      <PageHead title={title} />
       <section className="section">
         <div className="container" style={{ maxWidth: 960 }}>
           <div className="chips" role="tablist">

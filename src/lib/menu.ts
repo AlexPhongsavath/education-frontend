@@ -1,0 +1,46 @@
+import { t, type Key, L } from "../i18n";
+import { useSite } from "./site";
+import type { MenuItem } from "./types";
+
+/** Built-in pages in their original order, with the route and default label of each. */
+export const BUILTIN: { id: string; to: string; key: Key }[] = [
+  { id: "about", to: "/about", key: "nav.about" },
+  { id: "staff", to: "/staff", key: "nav.staff" },
+  { id: "residents", to: "/residents", key: "nav.residents" },
+  { id: "news", to: "/news", key: "nav.news" },
+  { id: "activities", to: "/activities", key: "nav.activities" },
+  { id: "research", to: "/research", key: "nav.research" },
+  { id: "calendar", to: "/calendar", key: "nav.calendar" },
+  { id: "downloads", to: "/downloads", key: "nav.downloads" },
+  { id: "hospitals", to: "/hospitals", key: "nav.hospitals" },
+  { id: "contact", to: "/contact", key: "nav.contact" },
+];
+
+export const pagePath = (m: Pick<MenuItem, "id" | "type">) => (m.type === "custom" ? `/p/${m.id}` : (BUILTIN.find((b) => b.id === m.id)?.to ?? "/"));
+
+/**
+ * The school's menu (Settings → Menu & pages). While the site settings load, and for a school that
+ * never saved a menu, it is the original menu: every built-in page, default names.
+ */
+export function useMenu() {
+  const site = useSite().data;
+  const items: MenuItem[] = site?.menu?.items ?? BUILTIN.map((b) => ({ id: b.id, type: "builtin", on: true, label_la: "", label_en: "" }));
+  const find = (id: string, type: MenuItem["type"] = "builtin") => items.find((x) => x.id === id && x.type === type);
+  const label = (id: string): string => {
+    const own = L(find(id), "label");
+    if (own) return own;
+    const b = BUILTIN.find((x) => x.id === id);
+    return b ? t(b.key) : id;
+  };
+  return {
+    loaded: !!site,
+    sector: site?.menu?.sector ?? "medical",
+    items,
+    /** The menu bar: Home, then the pages that are on, in the school's order. */
+    nav: [{ to: "/", label: t("nav.home") }, ...items.filter((x) => x.on).map((x) => ({ to: pagePath(x), label: x.type === "custom" ? L(x, "label") : label(x.id) }))],
+    /** A built-in page is on (a built-in page missing from the saved menu counts as off). */
+    on: (id: string) => !site || !!find(id)?.on,
+    label,
+    custom: (slug: string) => items.find((x) => x.type === "custom" && x.id === slug),
+  };
+}

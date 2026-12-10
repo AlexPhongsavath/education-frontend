@@ -7,7 +7,7 @@ import { usePosts } from "../../lib/posts";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export function CalendarPage() {
+export function CalendarPage({ title }: { title: string }) {
   const [view, setView] = useState<"month" | "list">(() => (matchMedia("(max-width: 640px)").matches ? "list" : "month"));
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const first = new Date(month);
@@ -25,7 +25,7 @@ export function CalendarPage() {
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
   return (
     <>
-      <PageHead title={t("nav.calendar")} />
+      <PageHead title={title} />
       <section className="section">
         <div className="container">
           <div className="cal-head">

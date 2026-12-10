@@ -3,11 +3,11 @@ import { PageHead } from "../../components/ui";
 import { L, t } from "../../i18n";
 import { useSite } from "../../lib/site";
 
-export function ContactPage() {
+export function ContactPage({ title }: { title: string }) {
   const s = useSite().data?.site;
   return (
     <>
-      <PageHead title={t("nav.contact")} sub={L(s, "name")} />
+      <PageHead title={title} sub={L(s, "name")} />
       <section className="section">
         <div className="container contact-grid">
           <div className="panel">

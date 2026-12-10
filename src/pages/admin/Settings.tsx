@@ -8,18 +8,20 @@ import { ErrorState, Loading, toast } from "../../components/ui";
 import { getLocale, L, t, type Key } from "../../i18n";
 import { api } from "../../lib/api";
 import { BRAND_PRESETS, brandVars, contrast, previewSchoolTheme, SURFACES, type Surface } from "../../lib/theme";
-import type { Site, Track } from "../../lib/types";
+import type { MenuSettings, Site, Track } from "../../lib/types";
+import { MenuEditor } from "./MenuEditor";
 import { BrandMark } from "../../layouts/PublicLayout";
 
-type All = { site: Site["site"]; theme: Site["theme"]; home: Site["home"]; about: Record<string, string>; tracks: Track[] };
-type Tab = "site" | "theme" | "pages" | "tracks";
+type All = { site: Site["site"]; theme: Site["theme"]; home: Site["home"]; about: Record<string, string>; tracks: Track[]; menu: MenuSettings };
+type Tab = "site" | "theme" | "menu" | "pages" | "tracks";
 
 export function SettingsPage() {
   const { can } = useAuth();
   const q = useQuery({ queryKey: ["admin-settings"], queryFn: () => api<All>("/admin/settings") });
   const full = can("settings.manage");
+  const residentsOn = q.data?.menu.items.find((x) => x.id === "residents")?.on ?? true;
   const tabs: { id: Tab; key: Key }[] = full
-    ? [{ id: "site", key: "settings.tab.site" }, { id: "theme", key: "settings.tab.theme" }, { id: "pages", key: "settings.tab.pages" }, { id: "tracks", key: "settings.tab.tracks" }]
+    ? [{ id: "site", key: "settings.tab.site" }, { id: "theme", key: "settings.tab.theme" }, { id: "menu", key: "settings.tab.menu" }, { id: "pages", key: "settings.tab.pages" }, ...(residentsOn ? [{ id: "tracks" as const, key: "settings.tab.tracks" as const }] : [])]
     : [{ id: "pages", key: "settings.tab.pages" }];
   const [tab, setTab] = useState<Tab>(tabs[0]!.id);
   if (q.isLoading) return <div className="page"><Loading rows={3} /></div>;
@@ -32,6 +34,7 @@ export function SettingsPage() {
       </div>
       {tab === "site" && <SiteForm value={q.data.site} />}
       {tab === "theme" && <ThemeForm site={q.data.site} theme={q.data.theme} />}
+      {tab === "menu" && <MenuForm value={q.data.menu} />}
       {tab === "pages" && <PagesForm home={q.data.home} about={q.data.about} />}
       {tab === "tracks" && <TracksForm value={q.data.tracks} />}
     </div>
@@ -202,6 +205,11 @@ function PagesForm({ home, about }: { home: All["home"]; about: Record<string, s
       </Section>
     </>
   );
+}
+
+function MenuForm({ value }: { value: MenuSettings }) {
+  const save = useSave("menu");
+  return <MenuEditor key={JSON.stringify(value)} value={value} busy={save.isPending} onSave={(m) => save.mutate(m)} />;
 }
 
 function TracksForm({ value }: { value: Track[] }) {

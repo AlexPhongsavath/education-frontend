@@ -7,23 +7,10 @@ import { getLocale, L, setLocale, t, type Key } from "../i18n";
 import { api, mediaUrl } from "../lib/api";
 import { useSite } from "../lib/site";
 import { useFullscreen } from "../lib/fullscreen";
+import { useMenu } from "../lib/menu";
 import { useSchoolTheme, useThemeMode } from "../lib/theme";
 import type { Home } from "../lib/types";
 import { useQuery } from "@tanstack/react-query";
-
-export const NAV: { to: string; key: Key }[] = [
-  { to: "/", key: "nav.home" },
-  { to: "/about", key: "nav.about" },
-  { to: "/staff", key: "nav.staff" },
-  { to: "/residents", key: "nav.residents" },
-  { to: "/news", key: "nav.news" },
-  { to: "/activities", key: "nav.activities" },
-  { to: "/research", key: "nav.research" },
-  { to: "/calendar", key: "nav.calendar" },
-  { to: "/downloads", key: "nav.downloads" },
-  { to: "/hospitals", key: "nav.hospitals" },
-  { to: "/contact", key: "nav.contact" },
-];
 
 export function BrandMark({ logo, size }: { logo: string | null | undefined; size?: number }) {
   return (
@@ -117,6 +104,7 @@ function Popup() {
 
 export function PublicLayout() {
   const site = useSite();
+  const NAV = useMenu().nav;
   const { me } = useAuth();
   const loc = useLocation();
   const [drawer, setDrawer] = useState(false);
@@ -200,7 +188,7 @@ export function PublicLayout() {
               {NAV.map((n) => (
                 <li key={n.to}>
                   <NavLink to={n.to} end={n.to === "/"}>
-                    {t(n.key)}
+                    {n.label}
                   </NavLink>
                 </li>
               ))}
@@ -222,7 +210,7 @@ export function PublicLayout() {
             <nav>
               {NAV.map((n) => (
                 <NavLink key={n.to} to={n.to} end={n.to === "/"}>
-                  {t(n.key)}
+                  {n.label}
                 </NavLink>
               ))}
             </nav>
@@ -264,7 +252,7 @@ export function PublicLayout() {
             <ul style={{ gridTemplateColumns: "1fr 1fr" }}>
               {NAV.slice(1).map((n) => (
                 <li key={n.to}>
-                  <Link to={n.to}>{t(n.key)}</Link>
+                  <Link to={n.to}>{n.label}</Link>
                 </li>
               ))}
             </ul>

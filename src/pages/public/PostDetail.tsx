@@ -2,15 +2,15 @@ import { ArrowLeft, Calendar, Eye, Share2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { Cover } from "../../components/content";
 import { ErrorState, Loading, PageHead } from "../../components/ui";
-import { fmtDate, L, t, type Key } from "../../i18n";
+import { fmtDate, L, t } from "../../i18n";
 import { mediaUrl } from "../../lib/api";
 import { usePost, usePosts } from "../../lib/posts";
 import type { ContentModule } from "../../lib/types";
 
-export function PostDetailPage({ module, titleKey, base }: { module: ContentModule; titleKey: Key; base: string }) {
+export function PostDetailPage({ module, title, base, category }: { module: ContentModule; title: string; base: string; category?: string }) {
   const { id } = useParams();
   const q = usePost(id);
-  const more = usePosts(module, { limit: 6 });
+  const more = usePosts(module, { limit: 6, category });
   const p = q.data;
   const share = () => {
     const data = { title: L(p, "title"), url: location.href };
@@ -19,7 +19,7 @@ export function PostDetailPage({ module, titleKey, base }: { module: ContentModu
   };
   return (
     <>
-      <PageHead title={t(titleKey)} crumbs={<><Link to="/">{t("nav.home")}</Link> / <Link to={base}>{t(titleKey)}</Link></>} />
+      <PageHead title={title} crumbs={<><Link to="/">{t("nav.home")}</Link> / <Link to={base}>{title}</Link></>} />
       <section className="section">
         <div className="container">
           {q.isError ? <ErrorState onRetry={() => q.refetch()} /> : !p ? <Loading rows={1} height={480} /> : (
@@ -47,7 +47,7 @@ export function PostDetailPage({ module, titleKey, base }: { module: ContentModu
               </article>
               <aside>
                 <div className="panel">
-                  <h2>{t(titleKey)}</h2>
+                  <h2>{title}</h2>
                   <ul className="side-list">
                     {more.data?.items.filter((x) => x.id !== p.id).slice(0, 5).map((x) => (
                       <li key={x.id}>

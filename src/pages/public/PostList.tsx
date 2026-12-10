@@ -2,12 +2,15 @@ import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PostCard } from "../../components/content";
 import { Empty, ErrorState, Loading, PageHead, Pager } from "../../components/ui";
-import { t, type Key } from "../../i18n";
+import { t } from "../../i18n";
 import { usePosts } from "../../lib/posts";
 import type { ContentModule } from "../../lib/types";
 
-/** News and Activities: card grid with search, categories and paging. */
-export function PostListPage({ module, titleKey, base, categories }: { module: ContentModule; titleKey: Key; base: string; categories?: { id: string; key: Key }[] }) {
+/**
+ * News, Activities and custom "posts" pages: card grid with search, categories and paging.
+ * A custom page passes its address as `category` and filters by its own groups (`byGroup`).
+ */
+export function PostListPage({ module, title, base, categories, category: fixed, byGroup }: { module: ContentModule; title: string; base: string; categories?: { id: string; label: string }[]; category?: string; byGroup?: boolean }) {
   const [page, setPage] = useState(1);
   const [category, setCategory] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -16,21 +19,21 @@ export function PostListPage({ module, titleKey, base, categories }: { module: C
     const id = setTimeout(() => (setQ(text.trim()), setPage(1)), 300);
     return () => clearTimeout(id);
   }, [text]);
-  const list = usePosts(module, { page, limit: 9, category, q });
+  const list = usePosts(module, { page, limit: 9, q, ...(byGroup ? { category: fixed, group: category } : { category: fixed ?? category }) });
   return (
     <>
-      <PageHead title={t(titleKey)} />
+      <PageHead title={title} />
       <section className="section">
         <div className="container">
           <div className="row wrap" style={{ justifyContent: "space-between", marginBottom: 24 }}>
-            {categories ? (
+            {categories?.length ? (
               <div className="chips" style={{ margin: 0 }}>
                 <button className="chip" aria-pressed={category === null} onClick={() => (setCategory(null), setPage(1))}>
                   {t("common.all")}
                 </button>
                 {categories.map((c) => (
                   <button key={c.id} className="chip" aria-pressed={category === c.id} onClick={() => (setCategory(c.id), setPage(1))}>
-                    {t(c.key)}
+                    {c.label}
                   </button>
                 ))}
               </div>

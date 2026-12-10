@@ -15,7 +15,7 @@ const CATS: { id: string; key: Key }[] = [
   { id: "other", key: "downloads.category.other" },
 ];
 
-export function DownloadsPage() {
+export function DownloadsPage({ title }: { title: string }) {
   const { me } = useAuth();
   const [cat, setCat] = useState<string | null>(null);
   const q = usePosts("document", { limit: 100, category: cat });
@@ -27,7 +27,7 @@ export function DownloadsPage() {
   };
   return (
     <>
-      <PageHead title={t("nav.downloads")} />
+      <PageHead title={title} />
       <section className="section">
         <div className="container" style={{ maxWidth: 960 }}>
           <div className="chips">

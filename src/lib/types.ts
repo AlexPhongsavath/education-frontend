@@ -1,4 +1,4 @@
-export type ContentModule = "news" | "activity" | "staff" | "resident" | "research" | "award" | "document" | "event" | "link" | "banner" | "popup" | "hospital";
+export type ContentModule = "news" | "activity" | "staff" | "resident" | "research" | "award" | "document" | "event" | "link" | "banner" | "popup" | "hospital" | "page";
 
 export interface Post {
   id: string;
@@ -37,6 +37,26 @@ export interface Track {
   name_la: string;
   name_en: string;
 }
+export type PageLayout = "cards" | "people" | "posts" | "text";
+export interface PageGroup {
+  id: string;
+  name_la: string;
+  name_en: string;
+}
+/** One page of the public menu: a built-in page, or one of the school's own (/p/<id>). */
+export interface MenuItem {
+  id: string;
+  type: "builtin" | "custom";
+  on: boolean;
+  label_la: string;
+  label_en: string;
+  layout?: PageLayout;
+  groups?: PageGroup[];
+}
+export interface MenuSettings {
+  sector: string;
+  items: MenuItem[];
+}
 export interface Site {
   school: { id: string; slug: string; name_la: string; name_en: string };
   site: {
@@ -61,6 +81,7 @@ export interface Site {
   home: { intro_title_la: string; intro_title_en: string; intro_la: string; intro_en: string; counters: { label_la: string; label_en: string; value: string }[] };
   about: Record<string, string>;
   tracks: Track[];
+  menu?: MenuSettings;
   auth: { google_client_id: string | null };
 }
 export interface Home {

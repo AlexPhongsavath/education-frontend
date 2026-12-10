@@ -2,6 +2,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, X } from "lucide-react
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
 import { initials } from "./content";
+import { useSite } from "../lib/site";
 
 export function Loading({ rows = 3, height = 120 }: { rows?: number; height?: number }) {
   return (
@@ -83,13 +84,24 @@ export function Modal({ title, onClose, children, footer, wide }: { title: React
 }
 
 /** Soft medical pattern for hero/heading backgrounds (decorative). */
+/** Background art: a cross and a heartbeat for medical schools, an open book and dots for every other sector. */
 export function Pattern({ id = "p" }: { id?: string }) {
+  const medical = (useSite().data?.menu?.sector ?? "medical") === "medical";
   return (
     <svg className="hero-pattern" aria-hidden="true" width="100%" height="100%">
       <defs>
         <pattern id={id} width="120" height="120" patternUnits="userSpaceOnUse">
-          <path d="M54 20h12v14h14v12H66v14H54V46H40V34h14z" fill="none" stroke="#fff" strokeWidth="1.2" />
-          <path d="M0 96h30l6-12 8 24 8-30 6 18h62" fill="none" stroke="#fff" strokeWidth="1.2" />
+          {medical ? (
+            <>
+              <path d="M54 20h12v14h14v12H66v14H54V46H40V34h14z" fill="none" stroke="#fff" strokeWidth="1.2" />
+              <path d="M0 96h30l6-12 8 24 8-30 6 18h62" fill="none" stroke="#fff" strokeWidth="1.2" />
+            </>
+          ) : (
+            <>
+              <path d="M40 30c8-4 14-4 20 0v26c-6-4-12-4-20 0zM60 30c6-4 12-4 20 0v26c-8-4-14-4-20 0z" fill="none" stroke="#fff" strokeWidth="1.2" />
+              <path d="M0 96h120" fill="none" stroke="#fff" strokeWidth="1.2" strokeDasharray="2 10" />
+            </>
+          )}
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${id})`} />

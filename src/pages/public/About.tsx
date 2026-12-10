@@ -3,7 +3,7 @@ import { PageHead } from "../../components/ui";
 import { L, t } from "../../i18n";
 import { useSite } from "../../lib/site";
 
-export function AboutPage() {
+export function AboutPage({ title }: { title: string }) {
   const site = useSite().data;
   const a = site?.about;
   const items = [
@@ -12,7 +12,7 @@ export function AboutPage() {
   ];
   return (
     <>
-      <PageHead title={t("nav.about")} sub={L(site?.site, "name")} />
+      <PageHead title={title} sub={L(site?.site, "name")} />
       <section className="section">
         <div className="container stack" style={{ maxWidth: 960 }}>
           <div className="vm">

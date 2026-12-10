@@ -7,7 +7,7 @@ import { usePosts } from "../../lib/posts";
 import { useSite } from "../../lib/site";
 import { PersonCard } from "./Staff";
 
-export function ResidentsPage() {
+export function ResidentsPage({ title }: { title: string }) {
   const site = useSite().data;
   const tracks = site?.tracks ?? [];
   const [track, setTrack] = useState<string | null>(null);
@@ -18,7 +18,7 @@ export function ResidentsPage() {
   ];
   return (
     <>
-      <PageHead title={t("nav.residents")} />
+      <PageHead title={title} />
       <section className="section">
         <div className="container">
           <div className="chips" role="group">

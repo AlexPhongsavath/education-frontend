@@ -9,11 +9,40 @@ import { Empty, Loading, Modal, Pager, toast } from "../../components/ui";
 import { fmtDate, L, t, type Key } from "../../i18n";
 import { api, mediaUrl } from "../../lib/api";
 import { useSite } from "../../lib/site";
-import type { ContentModule, Page, Post } from "../../lib/types";
+import { useMenu } from "../../lib/menu";
+import type { ContentModule, MenuItem, Page, Post } from "../../lib/types";
 
 type Field = "summary" | "body" | "image" | "file" | "url" | "date" | "end_date" | "order" | "protected";
 type Extra = { key: string; label: Key; bilingual?: boolean };
-interface ModuleDef { id: ContentModule; key: Key; fields: Field[]; extra?: Extra[]; cats?: { id: string; key: Key }[] | "tracks"; nameLabel?: boolean; publicPath?: string }
+interface ModuleDef {
+  id: ContentModule;
+  key: Key;
+  fields: Field[];
+  extra?: Extra[];
+  cats?: { id: string; key: Key }[] | "tracks";
+  nameLabel?: boolean;
+  publicPath?: string;
+  /** Custom pages: its own name and address (/admin/content/p-<id>), items kept under category = page id, groups in extra.group. */
+  label?: string;
+  route?: string;
+  page?: string;
+  groups?: { id: string; label: string }[];
+}
+const modTitle = (d: ModuleDef) => d.label ?? t(d.key);
+const modRoute = (d: ModuleDef) => d.route ?? d.id;
+
+/** The built-in page each module is shown on: its section is hidden while that page is switched off. */
+const SHOWN_ON: Partial<Record<ContentModule, string>> = { news: "news", activity: "activities", event: "calendar", staff: "staff", resident: "residents", research: "research", award: "research", document: "downloads", hospital: "hospitals", link: "hospitals" };
+
+function customDef(m: MenuItem): ModuleDef {
+  const base = { id: "page" as const, key: "mod.page" as const, label: L(m, "label"), route: `p-${m.id}`, page: m.id, groups: (m.groups ?? []).map((g) => ({ id: g.id, label: L(g, "name") })) };
+  switch (m.layout) {
+    case "people": return { ...base, nameLabel: true, fields: ["image", "order"], extra: [{ key: "position", label: "content.position", bilingual: true }, { key: "detail", label: "content.detail", bilingual: true }] };
+    case "posts": return { ...base, fields: ["date", "image", "summary", "body"], publicPath: `/p/${m.id}` };
+    case "text": return { ...base, fields: ["image", "summary", "body", "url", "order"], groups: [] };
+    default: return { ...base, fields: ["image", "summary", "url", "order"] };
+  }
+}
 
 export const MODULES: ModuleDef[] = [
   { id: "news", key: "mod.news", fields: ["date", "image", "summary", "body"], cats: [{ id: "news", key: "news.category.news" }, { id: "announcement", key: "news.category.announcement" }], publicPath: "/news" },
@@ -28,26 +57,34 @@ export const MODULES: ModuleDef[] = [
   { id: "link", key: "mod.link", fields: ["url", "order"] },
   { id: "banner", key: "mod.banner", fields: ["image", "summary", "url", "order"] },
   { id: "popup", key: "mod.popup", fields: ["image", "summary", "url", "date"] },
+  { id: "page", key: "mod.page", fields: [] }, // Roles only: each custom page gets its own section (customDef)
 ];
 
 export function useContentModules() {
   const { me } = useAuth();
+  const menu = useMenu();
   const perms = me?.permissions ?? [];
-  return MODULES.filter((m) => perms.includes("*") || perms.some((p) => p.startsWith(`${m.id}.`)));
+  const allowed = (m: ModuleDef) => perms.includes("*") || perms.some((p) => p.startsWith(`${m.id}.`));
+  // Sections named after a page the school renamed (e.g. Training hospitals → Partners) take that name.
+  const renamed: Partial<Record<ContentModule, string>> = { hospital: menu.label("hospitals"), resident: menu.label("residents") };
+  const builtins = MODULES.filter((m) => m.id !== "page" && (!SHOWN_ON[m.id] || menu.on(SHOWN_ON[m.id]!))).map((m) => (renamed[m.id] ? { ...m, label: renamed[m.id] } : m));
+  const custom = menu.items.filter((x) => x.type === "custom" && x.on).map(customDef);
+  return { loaded: menu.loaded, mods: [...custom, ...builtins].filter(allowed) };
 }
 
 export function ContentPage() {
   const { module } = useParams();
-  const mods = useContentModules();
-  const def = mods.find((m) => m.id === module);
-  if (!def) return mods[0] ? <Navigate to={`/admin/content/${mods[0].id}`} replace /> : <div className="page"><Alert>{t("admin.noAccess")}</Alert></div>;
+  const { loaded, mods } = useContentModules();
+  if (!loaded) return <div className="page"><Loading rows={3} /></div>;
+  const def = mods.find((m) => modRoute(m) === module);
+  if (!def) return mods[0] ? <Navigate to={`/admin/content/${modRoute(mods[0])}`} replace /> : <div className="page"><Alert>{t("admin.noAccess")}</Alert></div>;
   return (
     <div className="page">
       <div className="page-title"><h1>{t("admin.content")}</h1></div>
       <nav className="chips" aria-label={t("admin.content")}>
-        {mods.map((m) => <NavLink key={m.id} to={`/admin/content/${m.id}`} className="chip">{t(m.key)}</NavLink>)}
+        {mods.map((m) => <NavLink key={modRoute(m)} to={`/admin/content/${modRoute(m)}`} className="chip">{modTitle(m)}</NavLink>)}
       </nav>
-      <ContentList key={def.id} def={def} />
+      <ContentList key={modRoute(def)} def={def} />
     </div>
   );
 }
@@ -60,10 +97,12 @@ function ContentList({ def }: { def: ModuleDef }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "draft" | "published">("all");
   const [editing, setEditing] = useState<Post | "new" | null>(null);
-  const qs = new URLSearchParams({ module: def.id, page: String(page), limit: "20", status, ...(q ? { q } : {}) });
+  const qs = new URLSearchParams({ module: def.id, page: String(page), limit: "20", status, ...(q ? { q } : {}), ...(def.page ? { category: def.page } : {}) });
   const list = useQuery({ queryKey: ["admin-posts", qs.toString()], queryFn: () => api<Page<Post>>(`/admin/posts?${qs}`), placeholderData: keepPreviousData });
   const del = useMutation({ mutationFn: (id: string) => api(`/admin/posts/${id}`, { method: "DELETE" }), onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin-posts"] }), onError: (e) => toast(errText(e), true) });
+  const hasGroups = !!def.groups?.length;
   const catName = (id: string | null) => {
+    if (hasGroups) return def.groups!.find((g) => g.id === id)?.label ?? "";
     if (!id || !def.cats) return "";
     if (def.cats === "tracks") return L(site.data?.tracks.find((x) => x.id === id), "name") || id;
     const c = def.cats.find((x) => x.id === id);
@@ -89,7 +128,7 @@ function ContentList({ def }: { def: ModuleDef }) {
               <tr>
                 {hasImg && <th style={{ width: 64 }} />}
                 <th>{def.nameLabel ? t("content.name") : t("content.title")}</th>
-                {def.cats && <th>{def.id === "resident" ? t("content.group") : t("content.category")}</th>}
+                {(def.cats || hasGroups) && <th>{def.id === "resident" || hasGroups ? t("content.group") : t("content.category")}</th>}
                 {def.fields.includes("date") && <th>{t("content.date")}</th>}
                 <th>{t("content.status")}</th>
                 {(def.id === "news" || def.id === "activity") && <th className="num">{t("content.views")}</th>}
@@ -104,7 +143,7 @@ function ContentList({ def }: { def: ModuleDef }) {
                     <b>{L(p, "title")}</b> {p.protected && <Lock size={13} className="muted" aria-label={t("content.protected")} />}
                     <div className="muted" style={{ fontSize: 12 }}>{p.title_en && p.title_la ? (L(p, "title") === p.title_la ? p.title_en : p.title_la) : ""}</div>
                   </td>
-                  {def.cats && <td>{catName(p.category) && <span className="badge">{catName(p.category)}</span>}</td>}
+                  {(def.cats || hasGroups) && <td>{(() => { const c = catName(hasGroups ? String(p.extra.group ?? "") : p.category); return c && <span className="badge">{c}</span>; })()}</td>}
                   {def.fields.includes("date") && <td style={{ whiteSpace: "nowrap" }}>{fmtDate(p.date)}{p.end_date && ` – ${fmtDate(p.end_date)}`}</td>}
                   <td>{p.status === "published" ? <span className="status-pill present">{t("content.published")}</span> : <span className="status-pill none">{t("content.draft")}</span>}</td>
                   {(def.id === "news" || def.id === "activity") && <td className="num">{p.views}</td>}
@@ -149,7 +188,7 @@ function PostEditor({ def, post, onClose }: { def: ModuleDef; post: Post | null;
   const setEx = (k: string, v: string) => setP((x) => ({ ...x, extra: { ...x.extra, [k]: v } }));
   const save = useMutation({
     mutationFn: () => {
-      const body = { ...p, module: def.id, url: p.url || null, category: p.category || null, date: p.date || null, end_date: p.end_date || null, gallery: post?.gallery ?? [] };
+      const body = { ...p, module: def.id, url: p.url || null, category: def.page ?? (p.category || null), date: p.date || null, end_date: p.end_date || null, gallery: post?.gallery ?? [] };
       return post ? api(`/admin/posts/${post.id}`, { method: "PUT", body }) : api("/admin/posts", { body });
     },
     onSuccess: () => (void qc.invalidateQueries({ queryKey: ["admin-posts"] }), void qc.invalidateQueries({ queryKey: ["posts"] }), void qc.invalidateQueries({ queryKey: ["home"] }), toast(t("profile.saved")), onClose()),
@@ -164,9 +203,10 @@ function PostEditor({ def, post, onClose }: { def: ModuleDef; post: Post | null;
   );
   const ta = (k: "summary_la" | "summary_en" | "body_la" | "body_en", rows: number) => <textarea className="textarea" style={{ minHeight: rows * 24 }} value={p[k]} onChange={(e) => set(k, e.target.value)} aria-label={k} />;
   const cats = def.cats === "tracks" ? (site.data?.tracks ?? []).map((x) => ({ id: x.id, label: L(x, "name") })) : (def.cats ?? []).map((c) => ({ id: c.id, label: t(c.key) }));
+  const groups = def.groups ?? [];
 
   return (
-    <Modal wide title={`${post ? t("content.edit") : t("content.new")} · ${t(def.key)}`} onClose={onClose}
+    <Modal wide title={`${post ? t("content.edit") : t("content.new")} · ${modTitle(def)}`} onClose={onClose}
       footer={<><button className="btn btn-ghost" onClick={onClose}>{t("act.cancel")}</button><button className="btn btn-primary" form="post-f" disabled={(!p.title_la && !p.title_en) || save.isPending}>{save.isPending ? t("act.saving") : t("act.save")}</button></>}>
       <form id="post-f" className="form-grid" onSubmit={(e) => (e.preventDefault(), save.mutate())}>
         {save.isError && <div className="full"><Alert>{errText(save.error)}</Alert></div>}
@@ -185,10 +225,19 @@ function PostEditor({ def, post, onClose }: { def: ModuleDef; post: Post | null;
             </select>
           </div>
         )}
+        {groups.length > 0 && (
+          <div className="field">
+            <label htmlFor="p-grp">{t("content.group")}</label>
+            <select id="p-grp" className="select" value={ex("group")} onChange={(e) => setEx("group", e.target.value)}>
+              <option value="">–</option>
+              {groups.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+            </select>
+          </div>
+        )}
         {has("date") && <TextInput label={t("content.date")} type="date" value={p.date} onChange={(e) => set("date", e.target.value)} />}
         {has("end_date") && <TextInput label={t("content.endDate")} type="date" value={p.end_date} onChange={(e) => set("end_date", e.target.value)} />}
         {has("url") && <div className="full"><TextInput label={t("content.url")} type="url" placeholder="https://…" value={p.url} onChange={(e) => set("url", e.target.value)} /></div>}
-        {has("image") && <div className="full"><ImagePicker label={def.nameLabel && def.id !== "hospital" ? t("content.photo") : t("content.image")} round={def.id === "staff" || def.id === "resident"} value={p.image_key} onChange={(v) => set("image_key", v)} /></div>}
+        {has("image") && <div className="full"><ImagePicker label={def.nameLabel && def.id !== "hospital" ? t("content.photo") : t("content.image")} round={def.id === "staff" || def.id === "resident" || (def.page !== undefined && def.nameLabel === true)} value={p.image_key} onChange={(v) => set("image_key", v)} /></div>}
         {has("file") && <div className="full"><FilePicker value={p.file_key} name={p.file_name} visibility={p.protected ? "members" : "public"} onChange={(f) => setP((x) => ({ ...x, file_key: f?.id ?? null, file_name: f?.name ?? null }))} /></div>}
         {has("protected") && <label className="toggle full"><input type="checkbox" checked={p.protected} onChange={(e) => set("protected", e.target.checked)} /> <Lock size={16} /> {t("content.protected")} <span className="muted" style={{ fontWeight: 400 }}>· {t("content.protectedHint")}</span></label>}
         {has("summary") && pair(t("content.summary"), ta("summary_la", 3), ta("summary_en", 3))}

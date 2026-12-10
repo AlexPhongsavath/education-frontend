@@ -23,11 +23,11 @@ const GROUPS: { id: string[]; key: Key }[] = [
   { id: ["support"], key: "staff.support" },
 ];
 
-export function StaffPage() {
+export function StaffPage({ title }: { title: string }) {
   const q = usePosts("staff", { limit: 100 });
   return (
     <>
-      <PageHead title={t("nav.staff")} />
+      <PageHead title={title} />
       <section className="section">
         <div className="container">
           {q.isError ? <ErrorState onRetry={() => q.refetch()} /> : !q.data ? <Loading rows={4} height={240} /> : q.data.items.length === 0 ? <Empty /> : (

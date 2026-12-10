@@ -1,15 +1,17 @@
-import { ExternalLink, Hospital, Link2 } from "lucide-react";
+import { ExternalLink, Hospital, LayoutGrid, Link2 } from "lucide-react";
 import { Empty, Loading, PageHead, SectionHead } from "../../components/ui";
 import { L, t } from "../../i18n";
 import { mediaUrl } from "../../lib/api";
+import { useMenu } from "../../lib/menu";
 import { usePosts } from "../../lib/posts";
 
-export function HospitalsPage() {
+export function HospitalsPage({ title }: { title: string }) {
   const h = usePosts("hospital", { limit: 50 });
   const links = usePosts("link", { limit: 50 });
+  const Icon = useMenu().sector === "medical" ? Hospital : LayoutGrid;
   return (
     <>
-      <PageHead title={t("nav.hospitals")} />
+      <PageHead title={title} />
       <section className="section">
         <div className="container">
           {!h.data ? <Loading rows={3} height={200} /> : h.data.items.length === 0 ? <Empty /> : (
@@ -17,7 +19,7 @@ export function HospitalsPage() {
               {h.data.items.map((p) => (
                 <article className="card" key={p.id}>
                   <div className="card-media">
-                    {p.image_key ? <img src={mediaUrl(p.image_key)} alt="" loading="lazy" /> : <div className="placeholder-art"><Hospital size={56} strokeWidth={1.25} /></div>}
+                    {p.image_key ? <img src={mediaUrl(p.image_key)} alt="" loading="lazy" /> : <div className="placeholder-art"><Icon size={56} strokeWidth={1.25} /></div>}
                   </div>
                   <div className="card-body">
                     <h3 className="card-title">{L(p, "title")}</h3>

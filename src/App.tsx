@@ -1,7 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 import { Empty, Loading, PageHead } from "./components/ui";
 import { t } from "./i18n";
+import { useMenu } from "./lib/menu";
+import { CustomPage } from "./pages/public/CustomPage";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { ForgotPage, LoginPage, SetupPage } from "./pages/auth/AuthPages";
 import { AboutPage } from "./pages/public/About";
@@ -35,9 +37,9 @@ const StoragePage = lazy(() => import("./pages/admin/Storage").then((m) => ({ de
 const LogsPage = lazy(() => import("./pages/admin/Logs").then((m) => ({ default: m.LogsPage })));
 const AttendanceReportsPage = lazy(() => import("./pages/admin/AttendanceReports").then((m) => ({ default: m.AttendanceReportsPage })));
 
-const NEWS_CATS = [
-  { id: "news", key: "news.category.news" as const },
-  { id: "announcement", key: "news.category.announcement" as const },
+const newsCats = () => [
+  { id: "news", label: t("news.category.news") },
+  { id: "announcement", label: t("news.category.announcement") },
 ];
 
 function NotFound() {
@@ -47,6 +49,13 @@ function NotFound() {
       <div className="container"><Empty /></div>
     </>
   );
+}
+
+/** A built-in page the school has switched off (Settings → Menu & pages) is not found. */
+function On({ page, children }: { page: string; children: (label: string) => ReactNode }) {
+  const menu = useMenu();
+  if (!menu.loaded) return <div className="page"><Loading rows={2} /></div>;
+  return menu.on(page) ? <>{children(menu.label(page))}</> : <NotFound />;
 }
 
 export function App() {
@@ -79,18 +88,20 @@ export function App() {
       </Route>
       <Route element={<PublicLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="about" element={<AboutPage />} />
-        <Route path="staff" element={<StaffPage />} />
-        <Route path="residents" element={<ResidentsPage />} />
-        <Route path="news" element={<PostListPage module="news" titleKey="nav.news" base="/news" categories={NEWS_CATS} />} />
-        <Route path="news/:id" element={<PostDetailPage module="news" titleKey="nav.news" base="/news" />} />
-        <Route path="activities" element={<PostListPage module="activity" titleKey="nav.activities" base="/activities" />} />
-        <Route path="activities/:id" element={<PostDetailPage module="activity" titleKey="nav.activities" base="/activities" />} />
-        <Route path="research" element={<ResearchPage />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="downloads" element={<DownloadsPage />} />
-        <Route path="hospitals" element={<HospitalsPage />} />
-        <Route path="contact" element={<ContactPage />} />
+        <Route path="about" element={<On page="about">{(l) => <AboutPage title={l} />}</On>} />
+        <Route path="staff" element={<On page="staff">{(l) => <StaffPage title={l} />}</On>} />
+        <Route path="residents" element={<On page="residents">{(l) => <ResidentsPage title={l} />}</On>} />
+        <Route path="news" element={<On page="news">{(l) => <PostListPage module="news" title={l} base="/news" categories={newsCats()} />}</On>} />
+        <Route path="news/:id" element={<On page="news">{(l) => <PostDetailPage module="news" title={l} base="/news" />}</On>} />
+        <Route path="activities" element={<On page="activities">{(l) => <PostListPage module="activity" title={l} base="/activities" />}</On>} />
+        <Route path="activities/:id" element={<On page="activities">{(l) => <PostDetailPage module="activity" title={l} base="/activities" />}</On>} />
+        <Route path="research" element={<On page="research">{(l) => <ResearchPage title={l} />}</On>} />
+        <Route path="calendar" element={<On page="calendar">{(l) => <CalendarPage title={l} />}</On>} />
+        <Route path="downloads" element={<On page="downloads">{(l) => <DownloadsPage title={l} />}</On>} />
+        <Route path="hospitals" element={<On page="hospitals">{(l) => <HospitalsPage title={l} />}</On>} />
+        <Route path="contact" element={<On page="contact">{(l) => <ContactPage title={l} />}</On>} />
+        <Route path="p/:slug" element={<CustomPage NotFound={() => <NotFound />} />} />
+        <Route path="p/:slug/:id" element={<CustomPage NotFound={() => <NotFound />} />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

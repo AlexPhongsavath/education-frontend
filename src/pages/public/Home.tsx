@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BookOpen, CalendarDays, Hospital, QrCode } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, GraduationCap, Hospital, LayoutGrid, QrCode } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EventItem, PostCard } from "../../components/content";
 import { Empty, ErrorState, Loading, Pattern, SectionHead } from "../../components/ui";
 import { L, t } from "../../i18n";
 import { api, mediaUrl } from "../../lib/api";
+import { useMenu } from "../../lib/menu";
 import { usePosts } from "../../lib/posts";
 import { useSite } from "../../lib/site";
 import type { Home as HomeData } from "../../lib/types";
@@ -61,7 +62,11 @@ function Hero({ data }: { data: HomeData }) {
 export function HomePage() {
   const site = useSite().data;
   const q = useQuery({ queryKey: ["home"], queryFn: () => api<HomeData>("/public/home") });
+  const menu = useMenu();
   const hospitals = usePosts("hospital", { limit: 8 });
+  const medical = menu.sector === "medical";
+  const showNews = menu.on("news");
+  const showEvents = menu.on("calendar");
   if (q.isError) return <ErrorState onRetry={() => q.refetch()} />;
   const d = q.data;
   const h = site?.home;
@@ -72,12 +77,14 @@ export function HomePage() {
       <section className="section">
         <div className="container intro">
           <div>
-            <span className="eyebrow">{t("nav.about")}</span>
+            <span className="eyebrow">{menu.label("about")}</span>
             <h2>{L(h, "intro_title")}</h2>
             <p>{L(h, "intro")}</p>
-            <Link to="/about" className="link-more">
-              {t("common.readMore")} <ArrowRight size={16} />
-            </Link>
+            {menu.on("about") && (
+              <Link to="/about" className="link-more">
+                {t("common.readMore")} <ArrowRight size={16} />
+              </Link>
+            )}
           </div>
           {h && h.counters.length > 0 && (
             <div className="stats">
@@ -92,11 +99,11 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="section alt">
-        <div className="container news-layout">
-          <div>
+      {(showNews || showEvents) && <section className="section alt">
+        <div className={showNews && showEvents ? "container news-layout" : "container"}>
+          {showNews && <div>
             <SectionHead
-              eyebrow={t("nav.news")}
+              eyebrow={menu.label("news")}
               title={t("home.latestNews")}
               action={
                 <Link to="/news" className="link-more">
@@ -111,9 +118,9 @@ export function HomePage() {
                 ))}
               </div>
             )}
-          </div>
-          <aside>
-            <SectionHead eyebrow={t("nav.calendar")} title={t("home.upcoming")} />
+          </div>}
+          {showEvents && <aside>
+            <SectionHead eyebrow={menu.label("calendar")} title={t("home.upcoming")} />
             {!d ? <Loading rows={3} height={80} /> : d.events.length === 0 ? <Empty text={t("home.noEvents")} icon={<CalendarDays size={40} />} /> : (
               <div className="events">
                 {d.events.map((e) => (
@@ -122,16 +129,16 @@ export function HomePage() {
               </div>
             )}
             <Link to="/calendar" className="link-more" style={{ marginTop: 16 }}>
-              {t("nav.calendar")} <ArrowRight size={16} />
+              {menu.label("calendar")} <ArrowRight size={16} />
             </Link>
-          </aside>
+          </aside>}
         </div>
-      </section>
+      </section>}
 
-      <section className="section">
+      {menu.on("activities") && <section className="section">
         <div className="container">
           <SectionHead
-            eyebrow={t("nav.activities")}
+            eyebrow={menu.label("activities")}
             title={t("home.activities")}
             action={
               <Link to="/activities" className="link-more">
@@ -147,15 +154,17 @@ export function HomePage() {
             </div>
           )}
         </div>
-      </section>
+      </section>}
 
       <section className="section tight">
         <div className="container">
           <div className="band">
-            <svg className="band-art" viewBox="0 0 100 100" aria-hidden="true">
-              <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="3" />
-              <path d="M40 18h20v22h22v20H60v22H40V60H18V40h22z" fill="currentColor" />
-            </svg>
+            {medical ? (
+              <svg className="band-art" viewBox="0 0 100 100" aria-hidden="true">
+                <circle cx="50" cy="50" r="48" fill="none" stroke="currentColor" strokeWidth="3" />
+                <path d="M40 18h20v22h22v20H60v22H40V60H18V40h22z" fill="currentColor" />
+              </svg>
+            ) : <GraduationCap className="band-art" strokeWidth={1.25} aria-hidden="true" />}
             <div>
               <h2>{t("home.classroomTitle")}</h2>
               <p>{t("home.classroomText")}</p>
@@ -172,15 +181,15 @@ export function HomePage() {
         </div>
       </section>
 
-      {hospitals.data && hospitals.data.items.length > 0 && (
+      {menu.on("hospitals") && hospitals.data && hospitals.data.items.length > 0 && (
         <section className="section tight">
           <div className="container">
-            <SectionHead eyebrow={t("nav.hospitals")} title={t("nav.hospitals")} />
+            <SectionHead eyebrow={menu.label("hospitals")} title={menu.label("hospitals")} />
             <div className="grid grid-3">
               {hospitals.data.items.map((p) => (
                 <div key={p.id} className="card" style={{ flexDirection: "row", alignItems: "center", gap: 16, padding: 20 }}>
                   <span className="ficon" style={{ width: 48, height: 48, borderRadius: 12, display: "grid", placeItems: "center", background: "var(--primary-soft)", color: "var(--primary)", flex: "none" }}>
-                    <Hospital size={24} />
+                    {medical ? <Hospital size={24} /> : <LayoutGrid size={24} />}
                   </span>
                   <div>
                     <strong style={{ display: "block", lineHeight: 1.4 }}>{L(p, "title")}</strong>
