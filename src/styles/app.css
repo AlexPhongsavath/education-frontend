@@ -610,3 +610,8 @@ table.t .c { text-align: center; }
 @media (max-width: 900px) { .kpis[style] { grid-template-columns: 1fr !important; } }
 .kpi-link { text-decoration: none; color: inherit; transition: border-color 150ms; }
 .kpi-link:hover { border-color: var(--primary); color: inherit; }
+
+/* Settings → Groups: one row per group; stacks on phones. */
+.group-row { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.group-row > .row { grid-column: auto; }
+@media (max-width: 720px) { .group-row { grid-template-columns: 1fr; } }

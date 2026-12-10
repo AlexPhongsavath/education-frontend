@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Check, Copy, MessageSquare, MoreVertical, Pencil, RefreshCw, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Copy, LayoutTemplate, MessageSquare, MoreVertical, Pencil, RefreshCw, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
-import { Alert, errText } from "../../components/form";
+import { Alert, errText, TextInput } from "../../components/form";
 import { Avatar, Empty, ErrorState, Loading, Modal, toast } from "../../components/ui";
 import { fmtDate, L, t } from "../../i18n";
 import { api } from "../../lib/api";
@@ -22,6 +22,7 @@ export function ClassPage() {
   const c = q.data;
   const teacher = isTeacherRole(c.role);
   const base = `/learn/classes/${c.id}`;
+  if (c.is_template) return <TemplatePage c={c} base={base} />;
   return (
     <div className="page">
       <div className="class-hero" style={{ background: classBg(c) }}>
@@ -51,6 +52,29 @@ export function ClassPage() {
   );
 }
 
+/** A lesson template: built with the normal lesson editor; students never see it, so there is no stream, people or code. */
+function TemplatePage({ c, base }: { c: ClassItem; base: string }) {
+  return (
+    <div className="page">
+      <div className="class-hero" style={{ background: classBg(c) }}>
+        <span className="badge gold" style={{ alignSelf: "flex-start", marginBottom: 8 }}><LayoutTemplate size={14} /> {t("tpl.badge")}</span>
+        <h1>{L(c, "name")}</h1>
+        <p>{t("tpl.badgeHint")}</p>
+      </div>
+      <div className="row" style={{ alignItems: "flex-end" }}>
+        <nav className="tabs" style={{ flex: 1 }}>
+          <NavLink to={`${base}/lessons`}>{t("class.tab.lessons")}</NavLink>
+        </nav>
+        <ClassMenu c={c} />
+      </div>
+      <Routes>
+        <Route path="lessons" element={<LessonsTab c={c} />} />
+        <Route path="*" element={<Navigate to={`${base}/lessons`} replace />} />
+      </Routes>
+    </div>
+  );
+}
+
 function ClassCode({ c }: { c: ClassItem }) {
   const qc = useQueryClient();
   const [copied, setCopied] = useState(false);
@@ -72,9 +96,11 @@ function ClassCode({ c }: { c: ClassItem }) {
 function ClassMenu({ c }: { c: ClassItem }) {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [saveAs, setSaveAs] = useState(false);
   const qc = useQueryClient();
   const nav = useNavigate();
-  const { me } = useAuth();
+  const { me, can } = useAuth();
+  const tpl = c.is_template;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -86,19 +112,45 @@ function ClassMenu({ c }: { c: ClassItem }) {
     mutationFn: () => api(`/classes/${c.id}`, { method: "PUT", body: { ...c, archived: !c.archived } }),
     onSuccess: () => (void qc.invalidateQueries({ queryKey: ["class", c.id] }), void qc.invalidateQueries({ queryKey: ["classes"] })),
   });
-  const del = useMutation({ mutationFn: () => api(`/classes/${c.id}`, { method: "DELETE" }), onSuccess: () => (void qc.invalidateQueries({ queryKey: ["classes"] }), nav("/learn/classes")) });
+  const del = useMutation({
+    mutationFn: () => api(`/classes/${c.id}`, { method: "DELETE" }),
+    onSuccess: () => (void qc.invalidateQueries({ queryKey: ["classes"] }), void qc.invalidateQueries({ queryKey: ["templates"] }), nav(tpl ? "/learn/classes#templates" : "/learn/classes")),
+  });
   return (
     <div className="menu" ref={ref} style={{ marginBottom: 20 }}>
       <button className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={t("class.edit")} onClick={() => setOpen((o) => !o)}><MoreVertical size={20} /></button>
       {open && (
         <div className="menu-pop" role="menu" style={{ right: 0, left: "auto" }}>
-          <button className="mi" role="menuitem" onClick={() => (setEdit(true), setOpen(false))}><Pencil size={16} /> {t("class.edit")}</button>
-          <button className="mi" role="menuitem" onClick={() => (archive.mutate(), setOpen(false))}>{c.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />} {c.archived ? t("class.unarchive") : t("class.archive")}</button>
-          {(c.owner_id === me?.id || c.role === "admin") && <button className="mi" role="menuitem" style={{ color: "var(--danger)" }} onClick={() => window.confirm(`${t("class.delete")}?`) && del.mutate()}><Trash2 size={16} /> {t("class.delete")}</button>}
+          <button className="mi" role="menuitem" onClick={() => (setEdit(true), setOpen(false))}><Pencil size={16} /> {tpl ? t("tpl.edit") : t("class.edit")}</button>
+          {!tpl && (can("class.create") || can("class.manage_all")) && <button className="mi" role="menuitem" onClick={() => (setSaveAs(true), setOpen(false))}><LayoutTemplate size={16} /> {t("tpl.saveAs")}</button>}
+          {!tpl && <button className="mi" role="menuitem" onClick={() => (archive.mutate(), setOpen(false))}>{c.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />} {c.archived ? t("class.unarchive") : t("class.archive")}</button>}
+          {(c.owner_id === me?.id || c.role === "admin") && <button className="mi" role="menuitem" style={{ color: "var(--danger)" }} onClick={() => window.confirm(`${tpl ? t("tpl.delete") : t("class.delete")}?`) && del.mutate()}><Trash2 size={16} /> {tpl ? t("tpl.delete") : t("class.delete")}</button>}
         </div>
       )}
       {edit && <ClassFormModal cls={c} onClose={() => setEdit(false)} />}
+      {saveAs && <SaveAsTemplate c={c} onClose={() => setSaveAs(false)} />}
     </div>
+  );
+}
+
+function SaveAsTemplate({ c, onClose }: { c: ClassItem; onClose: () => void }) {
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const [la, setLa] = useState(c.name_la);
+  const [en, setEn] = useState(c.name_en);
+  const m = useMutation({
+    mutationFn: () => api<{ id: string }>(`/classes/${c.id}/template`, { body: { name_la: la, name_en: en } }),
+    onSuccess: (r) => (void qc.invalidateQueries({ queryKey: ["templates"] }), toast(t("tpl.saved")), onClose(), nav(`/learn/classes/${r.id}/lessons`)),
+  });
+  return (
+    <Modal title={t("tpl.saveAsTitle")} onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>{t("act.cancel")}</button><button className="btn btn-primary" form="tpl-f" disabled={!la.trim() || m.isPending}>{m.isPending ? t("act.saving") : t("tpl.saveAs")}</button></>}>
+      <form id="tpl-f" className="stack" onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        {m.isError && <Alert>{errText(m.error)}</Alert>}
+        <p className="muted" style={{ margin: 0 }}>{t("tpl.saveAsHint")}</p>
+        <TextInput label={`${t("class.name")} (ລາວ)`} value={la} onChange={(e) => setLa(e.target.value)} required lang="lo" />
+        <TextInput label={`${t("class.name")} (English)`} value={en} onChange={(e) => setEn(e.target.value)} lang="en" />
+      </form>
+    </Modal>
   );
 }
 

@@ -16,11 +16,18 @@ export interface ClassItem {
   track: string | null;
   owner_id: string;
   archived: boolean;
+  is_template: boolean;
+  template_id: string | null;
   role: ClassRole | null;
   students: number;
   teachers: string[];
   lessons: number;
   done: number;
+  /** Every lesson, drafts included (templates count these). */
+  all_lessons: number;
+  owner_la: string;
+  owner_en: string;
+  can_edit?: boolean;
 }
 export interface FileInfo {
   id: string;
@@ -145,6 +152,8 @@ export interface Notification {
 export const useClasses = (archived = false, all = false) =>
   useQuery({ queryKey: ["classes", archived, all], queryFn: () => api<ClassItem[]>(`/classes?archived=${archived ? 1 : 0}&all=${all ? 1 : 0}`) });
 export const useClass = (id: string) => useQuery({ queryKey: ["class", id], queryFn: () => api<ClassItem>(`/classes/${id}`) });
+/** The school's shared lesson-template library (teachers and admins). */
+export const useTemplates = (enabled = true) => useQuery({ queryKey: ["templates"], queryFn: () => api<ClassItem[]>("/templates"), enabled });
 export const useLessons = (id: string) => useQuery({ queryKey: ["lessons", id], queryFn: () => api<{ sections: Section[]; lessons: Lesson[] }>(`/classes/${id}/lessons`) });
 export const useNotifications = () => useQuery({ queryKey: ["notifications"], queryFn: () => api<{ items: Notification[]; unread: number }>("/notifications"), refetchInterval: 60_000 });
 

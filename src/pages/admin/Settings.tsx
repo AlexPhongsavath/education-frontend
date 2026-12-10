@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../../auth/auth";
 import { Alert, errText, TextInput } from "../../components/form";
 import { ImagePicker } from "../../components/upload";
 import { ErrorState, Loading, toast } from "../../components/ui";
 import { getLocale, L, t, type Key } from "../../i18n";
-import { api } from "../../lib/api";
+import { api, mediaUrl } from "../../lib/api";
+import { iconFile } from "../../lib/appIcon";
+import { uploadFile } from "../../lib/classroom";
 import { BRAND_PRESETS, brandVars, contrast, previewSchoolTheme, SURFACES, type Surface } from "../../lib/theme";
 import type { MenuSettings, Site, Track } from "../../lib/types";
 import { MenuEditor } from "./MenuEditor";
@@ -21,7 +23,7 @@ export function SettingsPage() {
   const full = can("settings.manage");
   const residentsOn = q.data?.menu.items.find((x) => x.id === "residents")?.on ?? true;
   const tabs: { id: Tab; key: Key }[] = full
-    ? [{ id: "site", key: "settings.tab.site" }, { id: "theme", key: "settings.tab.theme" }, { id: "menu", key: "settings.tab.menu" }, { id: "pages", key: "settings.tab.pages" }, ...(residentsOn ? [{ id: "tracks" as const, key: "settings.tab.tracks" as const }] : [])]
+    ? [{ id: "site", key: "settings.tab.site" }, { id: "theme", key: "settings.tab.theme" }, { id: "menu", key: "settings.tab.menu" }, { id: "tracks", key: "settings.tab.tracks" }, { id: "pages", key: "settings.tab.pages" }]
     : [{ id: "pages", key: "settings.tab.pages" }];
   const [tab, setTab] = useState<Tab>(tabs[0]!.id);
   if (q.isLoading) return <div className="page"><Loading rows={3} /></div>;
@@ -36,7 +38,7 @@ export function SettingsPage() {
       {tab === "theme" && <ThemeForm site={q.data.site} theme={q.data.theme} />}
       {tab === "menu" && <MenuForm value={q.data.menu} />}
       {tab === "pages" && <PagesForm home={q.data.home} about={q.data.about} />}
-      {tab === "tracks" && <TracksForm value={q.data.tracks} />}
+      {tab === "tracks" && <TracksForm value={q.data.tracks} residentsOn={residentsOn} />}
     </div>
   );
 }
@@ -102,6 +104,22 @@ function ThemeForm({ site, theme }: { site: All["site"]; theme: All["theme"] }) 
   const [hexText, setHexText] = useState(theme.brand);
   const saveTheme = useSave("theme");
   const saveSite = useSave("site");
+  const [making, setMaking] = useState(false);
+  /** The logo also becomes the app icon: a 512×512 PNG of it is made once here, when it changes. */
+  const saveLogo = async () => {
+    let icon = logo === site.logo_key ? (site.icon_key ?? null) : null;
+    if (logo && !icon) {
+      setMaking(true);
+      try {
+        icon = (await uploadFile(await iconFile(mediaUrl(logo)!), { visibility: "public" })).id;
+      } catch {
+        icon = null; // the site still works: the manifest and iPhone icon fall back to the logo itself
+      } finally {
+        setMaking(false);
+      }
+    }
+    saveSite.mutate({ ...site, logo_key: logo, icon_key: logo ? icon : null });
+  };
   const lo = getLocale() === "lo";
   // Live preview while choosing; put the saved colours back when leaving unsaved.
   useEffect(() => previewSchoolTheme(brand, surface), [brand, surface]);
@@ -116,7 +134,7 @@ function ThemeForm({ site, theme }: { site: All["site"]; theme: All["theme"] }) 
             <ImagePicker label={t("settings.logo")} value={logo} onChange={setLogo} round />
             <p className="muted" style={{ fontSize: 13, margin: "8px 0 0" }}>{t("settings.logoHint")}</p>
           </div>
-          <SaveBar busy={saveSite.isPending} onSave={() => saveSite.mutate({ ...site, logo_key: logo })} />
+          <SaveBar busy={saveSite.isPending || making} onSave={() => void saveLogo()} />
         </Section>
         <Section title={t("settings.brand")}>
           <div className="full swatches" role="radiogroup" aria-label={t("settings.brand")}>
@@ -212,32 +230,45 @@ function MenuForm({ value }: { value: MenuSettings }) {
   return <MenuEditor key={JSON.stringify(value)} value={value} busy={save.isPending} onSave={(m) => save.mutate(m)} />;
 }
 
-function TracksForm({ value }: { value: Track[] }) {
+/**
+ * Groups (stored as "tracks"): label classes and students, picked in Create class. A group may also be listed
+ * on the public Residents page as a residency programme or an intern group.
+ */
+function TracksForm({ value, residentsOn }: { value: Track[]; residentsOn: boolean }) {
   const [list, setList] = useState(value);
   const save = useSave("tracks");
-  const upd = (i: number, k: keyof Track, v: string) => setList((x) => x.map((tr, j) => (j === i ? { ...tr, [k]: v } : tr)));
-  const group = (g: Track["group"], title: string) => (
-    <Section title={title}>
-      <div className="full" style={{ display: "grid", gap: 8 }}>
-        {list.map((tr, i) => tr.group !== g ? null : (
-          <div key={i} className="row" style={{ gap: 8 }}>
-            <input className="input" style={{ maxWidth: 150, fontFamily: "monospace" }} value={tr.id} onChange={(e) => upd(i, "id", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} aria-label={t("settings.trackId")} placeholder={t("settings.trackId")} />
-            <input className="input" value={tr.name_la} onChange={(e) => upd(i, "name_la", e.target.value)} aria-label="ລາວ" placeholder="ຊື່ (ລາວ)" />
-            <input className="input" value={tr.name_en} onChange={(e) => upd(i, "name_en", e.target.value)} aria-label="English" placeholder="Name (English)" />
-            <button type="button" className="icon-btn" aria-label={t("act.remove")} onClick={() => setList((x) => x.filter((_, j) => j !== i))}><Trash2 size={18} /></button>
+  const upd = (i: number, patch: Partial<Track>) => setList((x) => x.map((tr, j) => (j === i ? { ...tr, ...patch } : tr)));
+  const move = (i: number, d: -1 | 1) => setList((x) => { const n = [...x]; const [it] = n.splice(i, 1); n.splice(i + d, 0, it!); return n; });
+  const newId = () => `g-${Math.random().toString(36).slice(2, 8)}`;
+  // An English name fills in for a missing one, as the backend needs both.
+  const ready = list.map((x) => ({ ...x, name_en: x.name_en.trim() || x.name_la.trim(), name_la: x.name_la.trim() }));
+  const bad = ready.some((x) => !x.id || !x.name_la) || new Set(ready.map((x) => x.id)).size !== ready.length;
+  return (
+    <Section title={t("settings.tab.tracks")}>
+      <p className="full muted" style={{ margin: 0, fontSize: 14 }}>{t("settings.groupsHint")}</p>
+      <div className="full" style={{ display: "grid", gap: 10 }}>
+        {list.map((tr, i) => (
+          <div key={i} className="group-row">
+            <input className="input" value={tr.name_la} onChange={(e) => upd(i, { name_la: e.target.value })} aria-label="ລາວ" placeholder="ຊື່ກຸ່ມ (ລາວ)" lang="lo" />
+            <input className="input" value={tr.name_en} onChange={(e) => upd(i, { name_en: e.target.value })} aria-label="English" placeholder="Group name (English)" lang="en" />
+            {residentsOn && (
+              <select className="select" value={tr.group ?? ""} onChange={(e) => upd(i, { group: (e.target.value || null) as Track["group"] })} aria-label={t("settings.groupResidents")} title={t("settings.groupResidents")}>
+                <option value="">{t("settings.groupResidents")}: {t("settings.groupNotListed")}</option>
+                <option value="resident">{t("settings.trackResident")}</option>
+                <option value="intern">{t("settings.trackIntern")}</option>
+              </select>
+            )}
+            <div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>
+              <button type="button" className="icon-btn" aria-label="↑" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={18} /></button>
+              <button type="button" className="icon-btn" aria-label="↓" disabled={i === list.length - 1} onClick={() => move(i, 1)}><ArrowDown size={18} /></button>
+              <button type="button" className="icon-btn" aria-label={t("act.remove")} onClick={() => (!tr.name_la || window.confirm(t("settings.groupDeleteConfirm"))) && setList((x) => x.filter((_, j) => j !== i))}><Trash2 size={18} /></button>
+            </div>
           </div>
         ))}
-        <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }} onClick={() => setList((x) => [...x, { id: "", group: g, name_la: "", name_en: "" }])}><Plus size={16} /> {t("settings.addTrack")}</button>
+        <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: "start" }} onClick={() => setList((x) => [...x, { id: newId(), group: null, name_la: "", name_en: "" }])}><Plus size={16} /> {t("settings.addTrack")}</button>
       </div>
+      {bad && <div className="full"><Alert tone="warn">{t("settings.trackInvalid")}</Alert></div>}
+      <SaveBar busy={save.isPending} onSave={() => !bad && save.mutate(ready)} />
     </Section>
-  );
-  const bad = list.some((x) => !x.id || !x.name_la) || new Set(list.map((x) => x.id)).size !== list.length;
-  return (
-    <>
-      {group("resident", t("settings.trackResident"))}
-      {group("intern", t("settings.trackIntern"))}
-      {bad && <Alert tone="warn">{t("settings.trackInvalid")}</Alert>}
-      <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn btn-primary" disabled={bad || save.isPending} onClick={() => save.mutate(list)}>{t("act.save")}</button></div>
-    </>
   );
 }

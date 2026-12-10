@@ -33,7 +33,7 @@ export interface Page<T> {
 }
 export interface Track {
   id: string;
-  group: "resident" | "intern";
+  group: "resident" | "intern" | null;
   name_la: string;
   name_en: string;
 }
@@ -69,6 +69,7 @@ export interface Site {
     parent_la: string;
     parent_en: string;
     logo_key: string | null;
+    icon_key?: string | null;
     address_la: string;
     address_en: string;
     phone: string;

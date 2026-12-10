@@ -2,7 +2,9 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router-dom";
 import { Empty, Loading, PageHead } from "./components/ui";
 import { t } from "./i18n";
+import { useSchoolIcon } from "./lib/appIcon";
 import { useMenu } from "./lib/menu";
+import { useSite } from "./lib/site";
 import { CustomPage } from "./pages/public/CustomPage";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { ForgotPage, LoginPage, SetupPage } from "./pages/auth/AuthPages";
@@ -59,6 +61,7 @@ function On({ page, children }: { page: string; children: (label: string) => Rea
 }
 
 export function App() {
+  useSchoolIcon(useSite().data?.site);
   return (
     <Suspense fallback={<div className="page"><Loading rows={2} /></div>}>
     <Routes>
