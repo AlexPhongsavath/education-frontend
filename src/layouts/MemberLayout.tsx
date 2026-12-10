@@ -81,7 +81,7 @@ export function MemberLayout({ admin = false }: { admin?: boolean }) {
         )}
         <div className="spacer" />
         <div style={{ padding: "0 12px" }}>
-          <ScreenTools />
+          <ScreenTools up />
         </div>
         <div className="me">
           <Avatar name={name} photo={me.photo_key} />

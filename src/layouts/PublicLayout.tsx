@@ -1,7 +1,8 @@
-import { ChevronDown, Expand, Facebook, GraduationCap, LayoutDashboard, LogIn, Mail, MapPin, Menu, Moon, Phone, Shrink, Sun, X, Youtube } from "lucide-react";
+import { ChevronDown, Download, Expand, Facebook, GraduationCap, LayoutDashboard, LogIn, Mail, MapPin, Menu, Moon, Phone, Shrink, SlidersHorizontal, Sun, X, Youtube } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/auth";
+import { InstallButton, useInstallFlow } from "../components/InstallApp";
 import { Modal } from "../components/ui";
 import { getLocale, L, setLocale, t, type Key } from "../i18n";
 import { api, mediaUrl } from "../lib/api";
@@ -20,17 +21,40 @@ export function BrandMark({ logo, size }: { logo: string | null | undefined; siz
   );
 }
 
-export function LangSwitch() {
-  const loc = getLocale();
+/** Inline SVG flags (emoji flags don't render on Windows). */
+function Flag({ id }: { id: "lo" | "en" }) {
+  const style = { borderRadius: 2, boxShadow: "0 0 0 1px rgba(0,0,0,.15)", flexShrink: 0 } as const;
+  if (id === "lo") {
+    return (
+      <svg width="22" height="15" viewBox="0 0 30 20" aria-hidden style={style}>
+        <rect width="30" height="20" fill="#CE1126" />
+        <rect y="5" width="30" height="10" fill="#002868" />
+        <circle cx="15" cy="10" r="4" fill="#fff" />
+      </svg>
+    );
+  }
   return (
-    <div className="seg" role="group" aria-label={t("lang.switch")}>
-      <button aria-pressed={loc === "lo"} onClick={() => setLocale("lo")} lang="lo">
-        ລາວ
-      </button>
-      <button aria-pressed={loc === "en"} onClick={() => setLocale("en")} lang="en">
-        EN
-      </button>
-    </div>
+    <svg width="22" height="15" viewBox="0 0 60 40" aria-hidden style={style}>
+      <rect width="60" height="40" fill="#012169" />
+      <path d="M0 0L60 40M60 0L0 40" stroke="#fff" strokeWidth="8" />
+      <path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" strokeWidth="3" />
+      <path d="M30 0V40M0 20H60" stroke="#fff" strokeWidth="13" />
+      <path d="M30 0V40M0 20H60" stroke="#C8102E" strokeWidth="8" />
+    </svg>
+  );
+}
+
+/** One tap swaps the language, like the POS: shows the current one (Lao by default) with its flag. */
+export function LangToggle({ className = "screen-tool lang" }: { className?: string }) {
+  const loc = getLocale();
+  const next = loc === "lo" ? "en" : "lo";
+  const names = { lo: "ລາວ", en: "EN" } as const;
+  const full = { lo: "ລາວ", en: "English" } as const;
+  return (
+    <button type="button" className={className} lang={loc} onClick={() => setLocale(next)}
+      aria-label={`${t("lang.switch")}: ${full[loc]} → ${full[next]}`} title={full[next]}>
+      <Flag id={loc} /> <span>{names[loc]}</span>
+    </button>
   );
 }
 
@@ -46,21 +70,77 @@ export function ThemeToggle({ light, className }: { light?: boolean; className?:
   );
 }
 
-/** Full screen + light/dark as one pill, then the language switch: the signed-in and admin screens (kiosk tablets). */
-export function ScreenTools() {
+/**
+ * Install app · full screen · light/dark · language, as one pill, on every screen (public header, signed-in
+ * and admin shells). Phones hide full screen (iPhone has none; a phone app comes from Install instead).
+ */
+/**
+ * "⚙ Screen ▾": a small menu with install app, full screen and light/dark (tablets and computers).
+ * `up`: opens upwards (the signed-in sidebar sits at the bottom of the screen).
+ */
+function ScreenMenu({ up }: { up?: boolean }) {
   const full = useFullscreen();
-  const label = full.on ? t("screen.exitFullscreen") : t("screen.fullscreen");
+  const install = useInstallFlow();
+  const { dark, toggle } = useThemeMode();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  const ThemeIcon = dark ? Sun : Moon;
+  return (
+    <span className="screen-menu" ref={box}>
+      <button type="button" className="screen-menu-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <SlidersHorizontal size={18} aria-hidden /> <span>{t("screen.tools")}</span> <ChevronDown size={14} aria-hidden className="chev" />
+      </button>
+      {open && (
+        <span className={`screen-menu-pop${up ? " up" : ""}`} role="menu">
+          {install.show && (
+            <button type="button" role="menuitem" onClick={pick(() => void install.start())}>
+              <Download size={18} aria-hidden /> {t("install.button")}
+            </button>
+          )}
+          {full.supported && (
+            <button type="button" role="menuitem" onClick={pick(full.toggle)}>
+              {full.on ? <Shrink size={18} aria-hidden /> : <Expand size={18} aria-hidden />} {full.on ? t("screen.exitFullscreen") : t("screen.fullscreen")}
+            </button>
+          )}
+          <button type="button" role="menuitem" onClick={pick(toggle)}>
+            <ThemeIcon size={18} aria-hidden /> {dark ? t("screen.lightMode") : t("screen.darkMode")}
+          </button>
+        </span>
+      )}
+      {install.sheet}
+    </span>
+  );
+}
+
+/**
+ * The screen tools on every page (public header, sign-in, signed-in and admin shells).
+ * Tablets and computers: [⚙ Screen ▾] [🇱🇦 ລາວ]. Phones: one pill [☾ | 🇱🇦 ລາວ] (plus ⬇ install outside the
+ * public header, whose menu drawer has its own install button); a phone has no full screen.
+ */
+export function ScreenTools({ up }: { up?: boolean }) {
   return (
     <span className="screen-tools-row">
+      <ScreenMenu up={up} />
       <span className="screen-tools" role="group" aria-label={t("screen.tools")}>
-        {full.supported && (
-          <button type="button" className="screen-tool" onClick={full.toggle} aria-label={label} aria-pressed={full.on} title={label}>
-            {full.on ? <Shrink size={18} aria-hidden /> : <Expand size={18} aria-hidden />}
-          </button>
-        )}
-        <ThemeToggle className="screen-tool" />
+        <InstallButton tool className="st-install" />
+        <ThemeToggle className="screen-tool st-theme" />
+        <LangToggle />
       </span>
-      <span className="seg seg-dark"><LangSwitch /></span>
     </span>
   );
 }
@@ -190,29 +270,23 @@ export function PublicLayout() {
 
   const home = useQuery({ queryKey: ["home"], queryFn: () => api<Home>("/public/home") });
   const year = new Date().getFullYear();
+  /** "My classes" when signed in, otherwise "Sign in": in the header from tablet up, in the menu drawer on phones. */
+  const enter = (className: string) =>
+    me ? (
+      <Link to="/learn" className={className}>
+        <LayoutDashboard size={18} /> <span className="login-label">{t("nav.myClasses")}</span>
+      </Link>
+    ) : (
+      <Link to="/login" className={className}>
+        <LogIn size={18} /> <span className="login-label">{t("nav.login")}</span>
+      </Link>
+    );
 
   return (
     <>
       <a href="#main" className="skip">
         {t("nav.skip")}
       </a>
-      <div className="topbar">
-        <div className="container">
-          {s?.phone && (
-            <a href={`tel:${s.phone.replace(/\s/g, "")}`} className="hide-sm">
-              <Phone size={13} /> {s.phone}
-            </a>
-          )}
-          {s?.email && (
-            <a href={`mailto:${s.email}`} className="hide-sm">
-              <Mail size={13} /> {s.email}
-            </a>
-          )}
-          <span className="spacer" />
-          <LangSwitch />
-          <ThemeToggle light />
-        </div>
-      </div>
       <header className="header" ref={headerRef} onMouseLeave={() => setOpen(null)} onKeyDown={(e) => e.key === "Escape" && setOpen(null)}
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOpen(null)}>
         <div className="container bar">
@@ -262,15 +336,8 @@ export function PublicLayout() {
             </ul>
           </nav>
           <div className="actions">
-            {me ? (
-              <Link to="/learn" className="btn btn-primary">
-                <LayoutDashboard size={18} /> <span className="login-label">{t("nav.myClasses")}</span>
-              </Link>
-            ) : (
-              <Link to="/login" className="btn btn-primary">
-                <LogIn size={18} /> <span className="login-label">{t("nav.login")}</span>
-              </Link>
-            )}
+            <ScreenTools />
+            {enter("btn btn-primary header-cta")}
             <button className="icon-btn menu-btn" aria-label={t("nav.menu")} aria-expanded={drawer} onClick={() => setDrawer(true)}>
               <Menu size={24} />
             </button>
@@ -290,6 +357,10 @@ export function PublicLayout() {
               </button>
             </header>
             <DrawerNav nav={NAV} here={here} />
+            <div className="drawer-foot">
+              <InstallButton />
+              {enter("btn btn-primary drawer-cta")}
+            </div>
           </aside>
         </>
       )}

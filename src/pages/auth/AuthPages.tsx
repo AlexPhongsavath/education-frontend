@@ -4,8 +4,8 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
 import { Alert, errText, PasswordInput, TextInput } from "../../components/form";
 import { Pattern } from "../../components/ui";
-import { getLocale, L, setLocale, t } from "../../i18n";
-import { BrandMark, ThemeToggle } from "../../layouts/PublicLayout";
+import { getLocale, L, t } from "../../i18n";
+import { BrandMark, ScreenTools } from "../../layouts/PublicLayout";
 import { api, ApiError } from "../../lib/api";
 import { useSite } from "../../lib/site";
 import { useSchoolTheme } from "../../lib/theme";
@@ -17,7 +17,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
   const site = useSite().data;
   useSchoolTheme(site?.theme);
   const s = site?.site;
-  const loc = getLocale();
   return (
     <div className="auth">
       <aside className="auth-art">
@@ -42,11 +41,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       </aside>
       <main className="auth-main" style={{ position: "relative" }}>
         <div className="auth-top">
-          <div className="seg" role="group" aria-label={t("lang.switch")}>
-            <button aria-pressed={loc === "lo"} onClick={() => setLocale("lo")}>ລາວ</button>
-            <button aria-pressed={loc === "en"} onClick={() => setLocale("en")}>EN</button>
-          </div>
-          <ThemeToggle />
+          <ScreenTools />
         </div>
         <div className="auth-card">{children}</div>
       </main>
