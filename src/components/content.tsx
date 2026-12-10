@@ -89,6 +89,7 @@ export function EventItem({ post }: { post: Post }) {
 export function initials(name: string): string {
   const words = name.replace(/^(ຮສ\.|ສ\.|ດຣ\.|ທ່ານ|Assoc\.|Prof\.|Dr\.|Ms\.|Mr\.|Mrs\.)\s*/g, "").replace(/^(ດຣ\.|Dr\.|Prof\.)\s*/g, "").trim().split(/\s+/);
   // Lao words can start with a vowel sign written before the consonant (ເ ແ ໂ ໃ ໄ): use the consonant.
-  const first = (w: string) => /[\u0E81-\u0EAE\u0EDC-\u0EDF]|[A-Za-z0-9]/.exec(w)?.[0] ?? [...w][0] ?? "";
+  // A number is kept whole, so "Resident 10" gives R10, not R1.
+  const first = (w: string) => /^\d+$/.test(w) ? w : /[\u0E81-\u0EAE\u0EDC-\u0EDF]|[A-Za-z0-9]/.exec(w)?.[0] ?? [...w][0] ?? "";
   return words.slice(0, 2).map(first).join("").toUpperCase();
 }
