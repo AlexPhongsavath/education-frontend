@@ -64,7 +64,7 @@ export function HomePage() {
   const q = useQuery({ queryKey: ["home"], queryFn: () => api<HomeData>("/public/home") });
   const menu = useMenu();
   const hospitals = usePosts("hospital", { limit: 8 });
-  const medical = menu.sector === "medical";
+  const medical = menu.medical;
   const showNews = menu.on("news");
   const showEvents = menu.on("calendar");
   if (q.isError) return <ErrorState onRetry={() => q.refetch()} />;

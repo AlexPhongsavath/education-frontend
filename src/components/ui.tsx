@@ -2,6 +2,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, X } from "lucide-react
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n";
 import { initials } from "./content";
+import { lookOf } from "../lib/menu";
 import { useSite } from "../lib/site";
 
 export function Loading({ rows = 3, height = 120 }: { rows?: number; height?: number }) {
@@ -83,10 +84,9 @@ export function Modal({ title, onClose, children, footer, wide }: { title: React
   );
 }
 
-/** Soft medical pattern for hero/heading backgrounds (decorative). */
-/** Background art: a cross and a heartbeat for medical schools, an open book and dots for every other sector. */
+/** Background art: a cross and a heartbeat for the medical look, an open book and dots for the general look. */
 export function Pattern({ id = "p" }: { id?: string }) {
-  const medical = (useSite().data?.menu?.sector ?? "medical") === "medical";
+  const medical = lookOf(useSite().data?.menu) === "medical";
   return (
     <svg className="hero-pattern" aria-hidden="true" width="100%" height="100%">
       <defs>

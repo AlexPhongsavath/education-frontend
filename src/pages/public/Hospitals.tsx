@@ -8,7 +8,7 @@ import { usePosts } from "../../lib/posts";
 export function HospitalsPage({ title }: { title: string }) {
   const h = usePosts("hospital", { limit: 50 });
   const links = usePosts("link", { limit: 50 });
-  const Icon = useMenu().sector === "medical" ? Hospital : LayoutGrid;
+  const Icon = useMenu().medical ? Hospital : LayoutGrid;
   return (
     <>
       <PageHead title={title} />

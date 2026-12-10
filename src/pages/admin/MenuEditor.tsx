@@ -5,8 +5,8 @@ import { Alert } from "../../components/form";
 import { t, type Key } from "../../i18n";
 import { en } from "../../i18n/en";
 import { lo } from "../../i18n/lo";
-import { BUILTIN } from "../../lib/menu";
-import type { MenuItem, MenuSettings, PageLayout } from "../../lib/types";
+import { BUILTIN, lookOf } from "../../lib/menu";
+import type { Look, MenuItem, MenuSettings, PageLayout } from "../../lib/types";
 
 const LAYOUTS: PageLayout[] = ["cards", "people", "posts", "text"];
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -35,6 +35,7 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
   };
   const [items, setItems] = useState<MenuItem[]>(() => value.items.map(fill));
   const [saved] = useState(() => new Set(value.items.filter((x) => x.type === "custom").map((x) => x.id)));
+  const [look, setLook] = useState<Look>(() => lookOf(value));
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<MenuItem | null>(null);
   const upd = (i: number, patch: Partial<MenuItem>) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -49,6 +50,13 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
   return (
     <>
       <p className="muted" style={{ marginTop: 0 }}>{t("menu.intro")}</p>
+      <div className="field" style={{ marginBottom: 16 }}>
+        <span className="label">{t("menu.look")}</span>
+        <div className="seg" role="group" aria-label={t("menu.look")} style={{ alignSelf: "start" }}>
+          {(["medical", "general"] as const).map((l) => <button key={l} type="button" aria-pressed={look === l} onClick={() => setLook(l)}>{t(`menu.look.${l}`)}</button>)}
+        </div>
+        <span className="hint">{t("menu.lookHint")}</span>
+      </div>
       <div className="panel" style={{ padding: 0 }}>
         {items.map((x, i) => (
           <div key={`${x.type}:${x.id}:${i}`} style={{ borderBottom: "1px solid var(--line)", padding: "12px 16px", opacity: x.on ? 1 : 0.6 }}>
@@ -115,7 +123,7 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
 
       {problem && <div style={{ marginTop: 16 }}><Alert tone="warn">{problem}</Alert></div>}
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 16, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
-        <button type="button" className="btn btn-primary" disabled={busy || !!problem || !!adding} onClick={() => onSave({ sector: value.sector, items })}>{busy ? t("act.saving") : t("act.save")}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !!problem || !!adding} onClick={() => onSave({ ...value, look, items })}>{busy ? t("act.saving") : t("act.save")}</button>
       </div>
     </>
   );

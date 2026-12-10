@@ -1,6 +1,6 @@
 import { t, type Key, L } from "../i18n";
 import { useSite } from "./site";
-import type { MenuItem } from "./types";
+import type { Look, MenuItem, MenuSettings } from "./types";
 
 /** Built-in pages in their original order, with the route and default label of each. */
 export const BUILTIN: { id: string; to: string; key: Key }[] = [
@@ -15,6 +15,9 @@ export const BUILTIN: { id: string; to: string; key: Key }[] = [
   { id: "hospitals", to: "/hospitals", key: "nav.hospitals" },
   { id: "contact", to: "/contact", key: "nav.contact" },
 ];
+
+/** The site's art and icons. Menus saved before looks existed: medical for the medical sector (and no menu at all), general otherwise. */
+export const lookOf = (m?: Pick<MenuSettings, "sector" | "look"> | null): Look => m?.look ?? ((m?.sector ?? "medical") === "medical" ? "medical" : "general");
 
 export const pagePath = (m: Pick<MenuItem, "id" | "type">) => (m.type === "custom" ? `/p/${m.id}` : (BUILTIN.find((b) => b.id === m.id)?.to ?? "/"));
 
@@ -35,6 +38,8 @@ export function useMenu() {
   return {
     loaded: !!site,
     sector: site?.menu?.sector ?? "medical",
+    /** Medical art and icons (cross, heartbeat, hospital) rather than the general ones (book, dots, grid). */
+    medical: lookOf(site?.menu) === "medical",
     items,
     /** The menu bar: Home, then the pages that are on, in the school's order. */
     nav: [{ to: "/", label: t("nav.home") }, ...items.filter((x) => x.on).map((x) => ({ to: pagePath(x), label: x.type === "custom" ? L(x, "label") : label(x.id) }))],

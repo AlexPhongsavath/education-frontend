@@ -53,8 +53,10 @@ export interface MenuItem {
   layout?: PageLayout;
   groups?: PageGroup[];
 }
+export type Look = "medical" | "general";
 export interface MenuSettings {
   sector: string;
+  look?: Look;
   items: MenuItem[];
 }
 export interface Site {
