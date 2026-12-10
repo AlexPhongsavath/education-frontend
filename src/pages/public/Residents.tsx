@@ -1,5 +1,5 @@
 import { ChevronDown, LogIn } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Empty, ErrorState, Loading, PageHead } from "../../components/ui";
 import { L, t } from "../../i18n";
@@ -29,11 +29,16 @@ export function ResidentsPage({ title }: { title: string }) {
 
   const cards = (list: Post[]) => (
     <div className="grid grid-4">
-      {list.map((p) => {
+      {list.map((p, i) => {
         const tr = tracks.find((x) => x.id === p.category);
         const year = p.extra.year as string | undefined;
         const cohort = p.extra.cohort as string | undefined;
-        return <PersonCard key={p.id} p={p} line1={L(tr, "name")} line2={[year && t("residents.year", { n: year }), cohort && t("residents.cohort", { n: cohort })].filter(Boolean).join(" · ")} />;
+        // --i staggers the cards when a section opens (capped, so a long list does not wait).
+        return (
+          <div key={p.id} className="fold-card" style={{ "--i": Math.min(i, 11) } as CSSProperties}>
+            <PersonCard p={p} line1={L(tr, "name")} line2={[year && t("residents.year", { n: year }), cohort && t("residents.cohort", { n: cohort })].filter(Boolean).join(" · ")} />
+          </div>
+        );
       })}
     </div>
   );

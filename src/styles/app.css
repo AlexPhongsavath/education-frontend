@@ -702,10 +702,14 @@ table.t .c { text-align: center; }
 .fold-head button:hover .fold-icon { color: var(--primary); }
 .fold-2 > .fold-head { font-size: var(--t-2xl); padding-bottom: var(--s3); border-bottom: 1px solid var(--line-strong); }
 .fold-3 > .fold-head { font-size: var(--t-lg); color: var(--primary); }
-/* The height animates through a 0fr / 1fr grid row, so no content height is needed. */
-.fold-body { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.35s ease, opacity 0.25s ease; }
-.fold[data-open="false"] > .fold-body { grid-template-rows: 0fr; opacity: 0; }
+/* Opening: the space opens, then the cards fade in and rise one after another.
+   Closing: the cards fade and drop quickly, then the space closes (the delay on the closed state).
+   The height moves through a 0fr / 1fr grid row, so no content height is needed. */
+.fold-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.3s ease; }
+.fold[data-open="false"] > .fold-body { grid-template-rows: 0fr; transition: grid-template-rows 0.3s ease 0.16s; }
+.fold-card { display: grid; opacity: 1; transform: none; transition: opacity 0.35s ease, transform 0.35s ease; transition-delay: calc(0.12s + var(--i, 0) * 0.05s); }
+.fold[data-open="false"] .fold-card { opacity: 0; transform: translateY(10px); transition-duration: 0.16s; transition-delay: 0s; }
 .fold-inner { min-height: 0; overflow: hidden; }
 .fold-2 > .fold-body > .fold-inner { display: grid; gap: var(--s5); padding-top: var(--s5); }
 .fold-3 > .fold-body > .fold-inner { padding-top: var(--s4); padding-bottom: 4px; }
-@media (prefers-reduced-motion: reduce) { .fold-body, .fold-icon { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .fold-body, .fold-icon, .fold-card, .fold[data-open="false"] > .fold-body { transition: none; } }
