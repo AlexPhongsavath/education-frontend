@@ -1,5 +1,5 @@
-import { Expand, Facebook, GraduationCap, LayoutDashboard, LogIn, Mail, MapPin, Menu, Moon, Phone, Shrink, Sun, X, Youtube } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Expand, Facebook, GraduationCap, LayoutDashboard, LogIn, Mail, MapPin, Menu, Moon, Phone, Shrink, Sun, X, Youtube } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/auth";
 import { Modal } from "../components/ui";
@@ -104,13 +104,24 @@ function Popup() {
 
 export function PublicLayout() {
   const site = useSite();
-  const NAV = useMenu().nav;
+  const menu = useMenu();
+  const NAV = menu.nav;
   const { me } = useAuth();
   const loc = useLocation();
   const [drawer, setDrawer] = useState(false);
+  /** The menu-bar item whose dropdown is open, and the height of the panel behind it. */
+  const [open, setOpen] = useState<number | null>(null);
+  const [panelH, setPanelH] = useState(0);
+  const headerRef = useRef<HTMLElement>(null);
+  const here = (to: string) => loc.pathname === to || (to !== "/" && loc.pathname.startsWith(`${to}/`));
+  useLayoutEffect(() => {
+    const sub = open === null ? null : headerRef.current?.querySelector<HTMLElement>(`#nav-sub-${open}`);
+    setPanelH(sub?.offsetHeight ?? 0);
+  }, [open]);
   useSchoolTheme(site.data?.theme);
   useEffect(() => {
     setDrawer(false);
+    setOpen(null);
   }, [loc.pathname]);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -158,7 +169,8 @@ export function PublicLayout() {
           <ThemeToggle light />
         </div>
       </div>
-      <header className="header">
+      <header className="header" ref={headerRef} onMouseLeave={() => setOpen(null)} onKeyDown={(e) => e.key === "Escape" && setOpen(null)}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOpen(null)}>
         <div className="container bar">
           <Link to="/" className="brand" aria-label={name}>
             <BrandMark logo={s?.logo_key} />
@@ -167,6 +179,44 @@ export function PublicLayout() {
               <span className="brand-sub" style={{ display: "block" }}>{parent}</span>
             </span>
           </Link>
+          <nav className="nav" aria-label="Main">
+            <ul className="nav-top">
+              {NAV.map((n, i) => {
+                const has = n.children.length > 0;
+                const isOpen = open === i;
+                const active = n.to === "/" ? loc.pathname === "/" : n.children.some((c) => here(c.to)) || (!n.heading && here(n.to));
+                // Touch screens have no hover: the first tap on an item with a dropdown opens it.
+                const tap = (e: MouseEvent) => {
+                  if (n.heading || (has && !isOpen && (e.nativeEvent as PointerEvent).pointerType === "touch")) {
+                    e.preventDefault();
+                    setOpen(isOpen ? null : i);
+                  }
+                };
+                return (
+                  <li key={n.to + n.label} className={isOpen ? "open" : undefined} onMouseEnter={() => setOpen(has ? i : null)} onFocus={() => setOpen(has ? i : null)}>
+                    {n.heading ? (
+                      <button type="button" className={`nav-top-link${active ? " active" : ""}`} aria-expanded={isOpen} aria-controls={`nav-sub-${i}`} onClick={tap}>
+                        {n.label} <ChevronDown size={14} aria-hidden />
+                      </button>
+                    ) : (
+                      <Link to={n.to} className={`nav-top-link${active ? " active" : ""}`} aria-current={n.to === loc.pathname ? "page" : undefined} aria-expanded={has ? isOpen : undefined} onClick={tap}>
+                        {n.label} {has && <ChevronDown size={14} aria-hidden />}
+                      </Link>
+                    )}
+                    {has && (
+                      <ul className="nav-sub" id={`nav-sub-${i}`} hidden={!isOpen}>
+                        {n.children.map((c) => (
+                          <li key={c.to}>
+                            <NavLink to={c.to} onClick={() => setOpen(null)}>{c.label}</NavLink>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
           <div className="actions">
             {me ? (
               <Link to="/learn" className="btn btn-primary">
@@ -182,19 +232,7 @@ export function PublicLayout() {
             </button>
           </div>
         </div>
-        <nav className="nav" aria-label="Main">
-          <div className="container">
-            <ul>
-              {NAV.map((n) => (
-                <li key={n.to}>
-                  <NavLink to={n.to} end={n.to === "/"}>
-                    {n.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </nav>
+        <div className={`mega-bg${panelH ? " on" : ""}`} style={{ height: panelH }} aria-hidden />
       </header>
 
       {drawer && (
@@ -209,9 +247,20 @@ export function PublicLayout() {
             </header>
             <nav>
               {NAV.map((n) => (
-                <NavLink key={n.to} to={n.to} end={n.to === "/"}>
-                  {n.label}
-                </NavLink>
+                <div key={n.to + n.label}>
+                  {n.heading ? (
+                    <div className="drawer-h">{n.label}</div>
+                  ) : (
+                    <NavLink to={n.to} end={n.to === "/"}>
+                      {n.label}
+                    </NavLink>
+                  )}
+                  {n.children.map((c) => (
+                    <NavLink key={c.to} to={c.to} className="sub">
+                      {c.label}
+                    </NavLink>
+                  ))}
+                </div>
               ))}
             </nav>
           </aside>
@@ -250,7 +299,7 @@ export function PublicLayout() {
           <div>
             <h3>{t("footer.quick")}</h3>
             <ul style={{ gridTemplateColumns: "1fr 1fr" }}>
-              {NAV.slice(1).map((n) => (
+              {menu.pages.slice(1).map((n) => (
                 <li key={n.to}>
                   <Link to={n.to}>{n.label}</Link>
                 </li>

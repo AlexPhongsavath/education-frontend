@@ -79,16 +79,34 @@ button { font: inherit; color: inherit; }
 .brand-name { font-family: var(--font-display); font-weight: 700; font-size: var(--t-lg); line-height: 1.35; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { font-size: var(--t-xs); color: var(--muted); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header .actions { margin-left: auto; display: flex; align-items: center; gap: var(--s2); }
+.header .nav + .actions { margin-left: var(--s4); }
 
-.nav { border-top: 1px solid var(--line); }
-.nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: 0; }
-.nav ul::-webkit-scrollbar { display: none; }
-.nav a { display: block; padding: 11px 10px; font-size: var(--t-sm); font-weight: 600; color: var(--text-2); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
-.nav a:hover { color: var(--primary); }
-.nav a.active { color: var(--primary); border-bottom-color: var(--primary); }
+/* Menu bar in the header row; a page's dropdown opens in a full-width brand-colour panel under the header. */
+/* .header .bar is not the progress .bar further down: no beige box, and nothing clips the dropdown. */
+.header .bar { align-items: stretch; height: auto; background: none; border-radius: 0; overflow: visible; }
+.header .bar > .brand, .header .bar > .actions { align-self: center; }
+.nav { display: flex; align-self: stretch; min-width: 0; margin-left: auto; }
+.nav-top { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 2px; }
+.nav-top > li { position: relative; display: flex; align-items: center; }
+.nav-top-link { display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: var(--r-pill); border: 0; background: transparent; font: inherit; font-size: var(--t-sm); font-weight: 700; color: var(--text-2); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background 150ms var(--ease), color 150ms var(--ease); }
+.nav-top-link svg { transition: transform 150ms var(--ease); opacity: 0.7; }
+.nav-top-link:hover, .nav-top > li.open > .nav-top-link { background: var(--primary-soft); color: var(--primary); }
+.nav-top > li.open > .nav-top-link svg { transform: rotate(180deg); }
+.nav-top-link.active { color: var(--primary); }
+.nav-top-link.active::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--primary); }
+.nav-sub { list-style: none; margin: 0; position: absolute; top: 100%; left: 0; min-width: 220px; padding: var(--s4) 14px var(--s5); display: grid; gap: 2px; z-index: 2; animation: fade 150ms var(--ease); }
+.nav-sub[hidden] { display: none; }
+.nav-sub a { display: block; padding: 7px 0; color: #f6ece8; font-size: var(--t-sm); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.nav-sub a:hover, .nav-sub a:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--accent); }
+.nav-sub a.active { color: #fff; }
+.nav-sub a.active::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
+.mega-bg { z-index: -1; position: absolute; left: 0; right: 0; top: 100%; background: var(--primary-deep); box-shadow: 0 18px 30px -18px rgb(20 10 12 / 0.5); height: 0; overflow: hidden; transition: height 180ms var(--ease); pointer-events: none; }
+.mega-bg.on { border-bottom: 3px solid var(--accent); }
 .menu-btn { display: none; }
+@media (max-width: 1100px) { .nav-top-link { padding: 8px 10px; } }
 @media (max-width: 960px) {
-  .nav { display: none; }
+  .nav, .mega-bg { display: none; }
+  .header .nav + .actions { margin-left: auto; }
   .menu-btn { display: inline-grid; }
   .header .bar { min-height: 68px; }
   .brand-mark { width: 44px; height: 44px; }
@@ -102,6 +120,8 @@ button { font: inherit; color: inherit; }
 .drawer nav { overflow-y: auto; padding: var(--s2); }
 .drawer nav a { display: block; padding: 12px var(--s3); border-radius: var(--r-md); color: var(--text); text-decoration: none; font-weight: 600; }
 .drawer nav a.active, .drawer nav a:hover { background: var(--primary-soft); color: var(--primary); }
+.drawer nav .drawer-h { padding: 14px var(--s3) 4px; font-size: var(--t-xs); font-weight: 700; color: var(--muted); }
+.drawer nav a.sub { padding-left: calc(var(--s3) + 14px); font-weight: 500; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes slideIn { from { transform: translateX(24px); opacity: 0; } }
 
@@ -244,6 +264,12 @@ a.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); bord
 .side-list small { display: block; font-weight: 400; color: var(--muted); }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s5); }
 .panel h2, .panel h3 { font-size: var(--t-lg); margin-bottom: var(--s3); }
+/* Menu & pages: rows moved by their grip; a page under a menu-bar item is indented. */
+.menu-row { border-bottom: 1px solid var(--line); padding: 12px 16px; transition: padding-left 150ms var(--ease, ease), background 150ms; }
+.menu-row.sub { padding-left: 52px; box-shadow: inset 3px 0 0 var(--line); }
+.menu-row.dragging { background: var(--primary-soft, #f3e6e8); box-shadow: inset 3px 0 0 var(--primary), 0 6px 18px -8px rgb(0 0 0 / 0.35); position: relative; z-index: 1; }
+.menu-grip { display: inline-grid; place-items: center; width: 32px; height: 36px; border-radius: 8px; color: var(--muted); user-select: none; }
+.menu-grip:hover { background: var(--hover, rgb(0 0 0 / 0.05)); color: var(--text); }
 
 /* about */
 .about-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s5); }

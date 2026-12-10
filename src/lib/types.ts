@@ -46,18 +46,21 @@ export interface PageGroup {
 /** One page of the public menu: a built-in page, or one of the school's own (/p/<id>). */
 export interface MenuItem {
   id: string;
-  type: "builtin" | "custom";
+  type: "builtin" | "custom" | "heading";
   on: boolean;
   label_la: string;
   label_en: string;
   layout?: PageLayout;
   groups?: PageGroup[];
+  /** The menu-bar item this page sits under (its dropdown). */
+  parent?: string;
 }
 export type Look = "medical" | "general";
 export interface MenuSettings {
   sector: string;
   look?: Look;
   items: MenuItem[];
+  grouped?: boolean;
 }
 export interface Site {
   school: { id: string; slug: string; name_la: string; name_en: string };
