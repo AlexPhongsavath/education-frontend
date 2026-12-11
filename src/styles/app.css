@@ -85,7 +85,9 @@ button { font: inherit; color: inherit; }
 /* .header .bar is not the progress .bar further down: no beige box, and nothing clips the dropdown. */
 .header .bar { align-items: stretch; height: auto; background: none; border-radius: 0; overflow: visible; }
 .header .bar > .brand, .header .bar > .actions { align-self: center; }
-.nav { display: flex; align-self: stretch; min-width: 0; margin-left: auto; }
+/* The menu never squeezes (it would slide under the buttons): the name shortens with … instead, and when even
+   that is not enough the menu folds into ☰ (.header.compact). */
+.nav { display: flex; align-self: stretch; flex: none; margin-left: auto; }
 .nav-top { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 2px; }
 .nav-top > li { position: relative; display: flex; align-items: center; }
 .nav-top-link { display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: var(--r-pill); border: 0; background: transparent; font: inherit; font-size: var(--t-sm); font-weight: 700; color: var(--text-2); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background 150ms var(--ease), color 150ms var(--ease); }
@@ -114,6 +116,12 @@ button { font: inherit; color: inherit; }
   /* Phones and tablets: install and the enter-class / sign-in button live at the foot of the menu drawer. */
   .header .screen-tools .st-install, .header .header-cta { display: none; }
 }
+/* Tablets and small computers whose menu doesn't fit beside the name and buttons (useNavFolds in PublicLayout):
+   the menu folds into ☰. It stays laid out, invisible and out of the tab order, so its width can be measured. */
+.header.compact .nav { position: absolute; top: 0; left: 0; width: max-content; visibility: hidden; pointer-events: none; }
+.header.compact .mega-bg { display: none; }
+.header.compact .menu-btn { display: inline-grid; }
+.header.compact .nav + .actions { margin-left: auto; }
 .header .header-cta { min-height: 40px; padding: 0 18px; font-size: var(--t-sm); }
 .header .bar > .actions { gap: 10px; }
 @media (min-width: 961px) { .header .nav + .actions { margin-left: var(--s6); } }
@@ -543,6 +551,20 @@ a.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); bord
 .page-title { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s5); flex-wrap: wrap; }
 .page-title h1 { font-size: var(--t-2xl); }
 .page-title .sub { color: var(--muted); margin: 4px 0 0; }
+/* Admin › Website content, first page: one card per section; the whole card opens it. One column on phones, two from wide tablets. */
+.section-cards { display: grid; gap: var(--s3); }
+@media (min-width: 1100px) { .section-cards { grid-template-columns: 1fr 1fr; } }
+.section-card { display: flex; align-items: center; gap: var(--s4); min-height: 88px; padding: var(--s4) var(--s5); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--text); text-decoration: none; box-shadow: var(--shadow-sm, none); transition: border-color 150ms var(--ease), background 150ms var(--ease); }
+.section-card-icon { flex: none; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
+.section-card-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.section-card-text b { font-size: var(--t-md); line-height: 1.4; }
+.section-card-text span { font-size: var(--t-sm); color: var(--muted); line-height: 1.5; }
+.section-card-count { flex: none; min-width: 32px; height: 32px; padding: 0 10px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--hover); color: var(--text-2); font-size: var(--t-sm); font-weight: 700; }
+.section-card-chev { flex: none; color: var(--muted); }
+@media (hover: hover) { .section-card:hover { border-color: var(--primary); } .section-card:hover .section-card-chev { color: var(--primary); } }
+.section-card:active { background: var(--primary-soft); }
+.section-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 520px) { .section-card { gap: var(--s3); padding: var(--s3) var(--s4); } .section-card-icon { width: 48px; height: 48px; } }
 .bottom-nav { display: none; }
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; }
@@ -846,3 +868,74 @@ table.t .c { text-align: center; }
 .bi-head .lang-switch button { min-height: 36px; padding: 0 var(--s4); font-size: var(--t-xs); }
 .bi-head .lang-switch .miss-dot { top: 6px; right: 8px; width: 7px; height: 7px; }
 .editor-body > *, .editor-section .form-grid > * { min-width: 0; }
+
+/* Admin item lists (Website content › a section). Tablets and computers: a table whose whole row opens the item.
+   Phones: one card per item, the whole card opens it (the title link is stretched over the card). */
+.item-cards { display: none; list-style: none; margin: 0; padding: 0; gap: var(--s3); }
+table.t tr.row-link { cursor: pointer; }
+.row-title { color: inherit; text-decoration: none; }
+.row-title:hover { color: var(--primary); }
+@media (max-width: 720px) {
+  .item-table { display: none; }
+  .item-cards { display: grid; }
+}
+.item-card { position: relative; display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); transition: border-color 150ms var(--ease), background 150ms var(--ease); }
+.item-card.link:active { background: var(--primary-soft); }
+@media (hover: hover) { .item-card.link:hover { border-color: var(--primary); } }
+.item-card-img { flex: none; width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--primary-soft); display: block; }
+.item-card-body { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.item-card-title { font-weight: 700; font-size: var(--t-md); line-height: 1.4; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.item-card.link .item-card-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.item-card-title:focus-visible { outline: none; }
+.item-card.link:has(.item-card-title:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.item-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--t-sm); color: var(--muted); }
+/* Above the stretched link, so delete and view-on-site stay their own buttons. */
+.item-card-actions { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 2px; }
+.item-card-chev { color: var(--muted); margin-left: 2px; pointer-events: none; }
+
+/* page editors (About, Contact): the form and a live preview side by side; Edit | Preview on narrower screens */
+.editor-page.has-aside { max-width: 1440px; }
+.has-aside .editor-bar-in { max-width: 1440px; }
+.editor-split { display: grid; gap: var(--s5); align-items: start; }
+.editor-aside { min-width: 0; }
+.editor-view { display: none; }
+@media (min-width: 1200px) {
+  .editor-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .editor-aside { position: sticky; top: 84px; max-height: calc(100vh - 190px); overflow: auto; border-radius: var(--r-lg); }
+}
+@media (max-width: 1199px) {
+  .editor-view { display: inline-grid; min-width: 0; padding: 3px; margin-bottom: var(--s3); }
+  .editor-view button { min-height: 36px; font-size: var(--t-xs); }
+  .editor-split.show-form > .editor-aside, .editor-split.show-aside > form { display: none; }
+}
+.page-preview { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); overflow: hidden; }
+.page-preview-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) var(--s2) var(--s2) var(--s4); background: var(--panel); border-bottom: 1px solid var(--line); font-size: var(--t-sm); }
+/* The public page drawn smaller; it is a picture of the page, so it takes no clicks. */
+.page-preview-frame { zoom: 0.72; pointer-events: none; }
+@media (max-width: 1199px) { .page-preview-frame { zoom: 0.85; } }
+
+/* a public page opened as a preview from an editor */
+.preview-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; display: flex; align-items: center; justify-content: center; gap: var(--s3); flex-wrap: wrap; padding: var(--s3) var(--s4) max(var(--s3), env(safe-area-inset-bottom)); background: var(--warn-soft); color: var(--warn); border-top: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); font-weight: 700; font-size: var(--t-sm); box-shadow: 0 -4px 16px rgb(0 0 0 / 0.08); }
+.preview-bar .btn { background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); }
+
+/* Long paragraphs are justified where lines are long enough; narrow phone lines stay left-aligned (big gaps). */
+@media (min-width: 600px) {
+  .vm p, .prose, .intro p { text-align: justify; text-justify: inter-word; hyphens: auto; }
+}
+
+/* Settings → Menu & pages: a row opens its page (editor or content list) */
+.menu-row.opens { cursor: pointer; }
+.menu-row.opens:hover { background: var(--panel-2); }
+.menu-row .menu-open { width: 40px; height: 40px; color: var(--muted); flex: none; }
+.menu-row.opens:hover .menu-open { color: var(--primary); }
+.menu-addr { font-size: 13px; margin: 4px 0 0 80px; }
+.menu-row.sub .menu-addr { margin-left: 80px; }
+.fold-head-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.menu-name { flex: 1 1 0; min-width: 0; font-weight: 600; padding: 8px 4px; overflow-wrap: anywhere; }
+.input-title { font-size: var(--t-lg); font-weight: 700; }
+@media (max-width: 560px) {
+  .menu-row { padding: 10px 8px 10px 4px; }
+  .menu-row.sub { padding-left: 24px; }
+  .menu-row .badge.muted { display: none; } /* "standard page" says little on a phone; headings and own pages keep theirs */
+  .menu-addr, .menu-row.sub .menu-addr { margin-left: 72px; }
+}

@@ -35,6 +35,7 @@ const ScanPage = lazy(() => import("./pages/member/Scan").then((m) => ({ default
 const OverviewPage = lazy(() => import("./pages/admin/Overview").then((m) => ({ default: m.OverviewPage })));
 const PostEditPage = lazy(() => import("./pages/admin/PostEdit").then((m) => ({ default: m.PostEditPage })));
 const ContentPage = lazy(() => import("./pages/admin/Content").then((m) => ({ default: m.ContentPage })));
+const PageEditPage = lazy(() => import("./pages/admin/PageEdit").then((m) => ({ default: m.PageEditPage })));
 const SettingsPage = lazy(() => import("./pages/admin/Settings").then((m) => ({ default: m.SettingsPage })));
 const UserEditPage = lazy(() => import("./pages/admin/UserEdit").then((m) => ({ default: m.UserEditPage })));
 const UsersImportPage = lazy(() => import("./pages/admin/Users").then((m) => ({ default: m.UsersImportPage })));
@@ -96,6 +97,7 @@ export function App() {
         <Route path="content/:module/new" element={<PostEditPage />} />
         <Route path="content/:module/:postId/edit" element={<PostEditPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="pages/:page" element={<PageEditPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="users/new" element={<UserEditPage />} />
         <Route path="users/import" element={<UsersImportPage />} />

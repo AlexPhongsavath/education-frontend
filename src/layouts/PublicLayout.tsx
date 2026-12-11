@@ -1,5 +1,5 @@
 import { ChevronDown, Download, Expand, Facebook, GraduationCap, LayoutDashboard, LogIn, Mail, MapPin, Menu, Moon, Phone, Shrink, SlidersHorizontal, Sun, X, Youtube } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/auth";
 import { InstallButton, useInstallFlow } from "../components/InstallApp";
@@ -226,6 +226,44 @@ function DrawerNav({ nav, here }: { nav: NavItem[]; here: (to: string) => boolea
   );
 }
 
+/** Room the school's name keeps next to the menu bar before the menu folds into ☰ (logo + a readable name). */
+const BRAND_MIN = 280;
+/** Space between the menu bar and the buttons (.header .nav + .actions margin on wide screens). */
+const NAV_GAP = 32;
+
+/**
+ * True when the menu bar doesn't fit between the school's name and the buttons. Each school has its own menu
+ * and the labels change with the language, so a fixed breakpoint can't know: measure. In compact mode the
+ * menu stays laid out but invisible (.header.compact .nav), so its full width can still be read.
+ */
+function useNavFolds(header: RefObject<HTMLElement | null>) {
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const el = header.current;
+    const bar = el?.querySelector<HTMLElement>(".bar");
+    const list = el?.querySelector<HTMLElement>(".nav-top");
+    const actions = el?.querySelector<HTMLElement>(".actions");
+    if (!bar || !list || !actions) return;
+    const check = () => {
+      const navW = list.scrollWidth;
+      if (!navW) return setCompact(false); // phones: the menu is display:none and ☰ is always on
+      const cs = getComputedStyle(bar);
+      const inner = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const gap = parseFloat(cs.columnGap) || 0; // between name and menu, and between menu and buttons
+      const menuBtn = actions.querySelector<HTMLElement>(".menu-btn");
+      const actionsW = actions.offsetWidth - (menuBtn?.offsetWidth ? menuBtn.offsetWidth + 10 : 0);
+      setCompact(BRAND_MIN + gap * 2 + navW + NAV_GAP + actionsW > inner);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(bar);
+    ro.observe(list);
+    ro.observe(actions);
+    return () => ro.disconnect();
+  }, [header]);
+  return compact;
+}
+
 export function PublicLayout() {
   const site = useSite();
   const menu = useMenu();
@@ -237,6 +275,7 @@ export function PublicLayout() {
   const [open, setOpen] = useState<number | null>(null);
   const [panelH, setPanelH] = useState(0);
   const headerRef = useRef<HTMLElement>(null);
+  const compact = useNavFolds(headerRef);
   const here = (to: string) => loc.pathname === to || (to !== "/" && loc.pathname.startsWith(`${to}/`));
   useLayoutEffect(() => {
     const sub = open === null ? null : headerRef.current?.querySelector<HTMLElement>(`#nav-sub-${open}`);
@@ -287,7 +326,7 @@ export function PublicLayout() {
       <a href="#main" className="skip">
         {t("nav.skip")}
       </a>
-      <header className="header" ref={headerRef} onMouseLeave={() => setOpen(null)} onKeyDown={(e) => e.key === "Escape" && setOpen(null)}
+      <header className={`header${compact ? " compact" : ""}`} ref={headerRef} onMouseLeave={() => setOpen(null)} onKeyDown={(e) => e.key === "Escape" && setOpen(null)}
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOpen(null)}>
         <div className="container bar">
           <Link to="/" className="brand" aria-label={name}>

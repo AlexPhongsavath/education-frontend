@@ -127,7 +127,7 @@ function useEditingBody() {
  * draft status, the form, and an action bar pinned to the bottom of the screen.
  */
 export function EditorPage({
-  title, onBack, lang, missing, langBusy, onSwitch, status, restoredAt, onDiscard, onDelete, deleteLabel, actions, onSubmit, children,
+  title, onBack, lang, missing, langBusy, onSwitch, status, restoredAt, onDiscard, onDelete, deleteLabel, actions, onSubmit, aside, children,
 }: {
   title: string;
   onBack: () => void;
@@ -142,11 +142,19 @@ export function EditorPage({
   deleteLabel?: string;
   actions: ReactNode;
   onSubmit?: () => void;
+  /** Shown beside the form on wide screens (a live preview); on narrower ones an Edit | Preview switch swaps them. */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   useEditingBody();
+  const [view, setView] = useState<"form" | "aside">("form");
+  const form = (
+    <form id="editor-form" className="panel editor-body" onSubmit={(e: FormEvent) => (e.preventDefault(), onSubmit?.())} noValidate>
+      {children}
+    </form>
+  );
   return (
-    <div className="page editor-page">
+    <div className={`page editor-page${aside ? " has-aside" : ""}`}>
       <div className="editor-head">
         <button type="button" className="icon-btn" onClick={onBack} aria-label={t("common.back")}><ArrowLeft size={22} /></button>
         <h1>{title}</h1>
@@ -164,9 +172,18 @@ export function EditorPage({
           {onDiscard && <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscard}>{t("ed.discard")}</button>}
         </div>
       )}
-      <form id="editor-form" className="panel editor-body" onSubmit={(e: FormEvent) => (e.preventDefault(), onSubmit?.())} noValidate>
-        {children}
-      </form>
+      {aside ? (
+        <>
+          <div className="lang-switch editor-view" role="tablist" aria-label={t("preview.title")}>
+            <button type="button" role="tab" aria-selected={view === "form"} onClick={() => setView("form")}>{t("pageEd.edit")}</button>
+            <button type="button" role="tab" aria-selected={view === "aside"} onClick={() => setView("aside")}>{t("preview.title")}</button>
+          </div>
+          <div className={`editor-split show-${view}`}>
+            {form}
+            <aside className="editor-aside">{aside}</aside>
+          </div>
+        </>
+      ) : form}
       <div className="editor-bar">
         <div className="editor-bar-in">{actions}</div>
       </div>

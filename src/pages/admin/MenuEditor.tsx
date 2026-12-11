@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronRight, ExternalLink, GripVertical, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { ChevronRight, GripVertical, Plus, Trash2 } from "lucide-react";
+import { useState, type MouseEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { Alert } from "../../components/form";
-import { LANG_NAME, LangLabel, ReviewDialog, useEditLang } from "../../components/editor";
-import { confirmDialog } from "../../components/ui";
+import { BiField, LANG_NAME, LangLabel, ReviewDialog, useEditLang } from "../../components/editor";
+import { confirmDialog, Modal } from "../../components/ui";
 import { t, type Key } from "../../i18n";
 import { en } from "../../i18n/en";
 import { lo } from "../../i18n/lo";
@@ -31,6 +31,13 @@ export function menuProblem(items: MenuItem[]): string | null {
   return null;
 }
 
+/** Where each built-in page's content is edited: its own page editor, or its section in Website content. */
+const OPENS: Record<string, string> = {
+  about: "/admin/pages/about", contact: "/admin/pages/contact", staff: "/admin/content/staff", residents: "/admin/content/resident",
+  news: "/admin/content/news", activities: "/admin/content/activity", research: "/admin/content/research", calendar: "/admin/content/event",
+  downloads: "/admin/content/document", hospitals: "/admin/content/hospital",
+};
+
 let headingNo = 0;
 export const newHeading = (items: MenuItem[]): MenuItem => {
   let id = "";
@@ -51,15 +58,31 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
   const [items, setItems] = useState<MenuItem[]>(() => treeOrder(value.items.map(fill)));
   const [saved] = useState(() => new Set(value.items.filter((x) => x.type === "custom").map((x) => x.id)));
   const [look, setLook] = useState<Look>(() => lookOf(value));
-  const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<MenuItem | null>(null);
   const [review, setReview] = useState(false);
+  const [renaming, setRenaming] = useState<{ i: number; la: string; en: string } | null>(null);
   const lang = useEditLang();
   const lk = `label_${lang}` as const;
   const lo = lang === "la" ? "lo" : "en";
   const upd = (i: number, patch: Partial<MenuItem>) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const drag = useMenuDrag(items, setItems);
   const problem = menuProblem(adding ? [...items, adding] : items);
+  const navigate = useNavigate();
+  const [start] = useState(() => JSON.stringify([items, look]));
+  const dirty = JSON.stringify([items, look]) !== start || !!adding;
+  /** A page's editor or content list; a page added since the last save has none yet. */
+  const target = (x: MenuItem) => (x.type === "builtin" ? OPENS[x.id] : x.type === "custom" && saved.has(x.id) ? `/admin/content/p-${x.id}` : undefined);
+  const openPage = async (to: string) => {
+    if (dirty && !(await confirmDialog(t("menu.leaveUnsaved"), { proceed: t("ed.leaveBtn") }))) return;
+    navigate(to);
+  };
+  // Tapping a row opens its page (a heading: its name); the grip, the box and the buttons keep their own jobs.
+  const rowClick = (x: MenuItem, i: number) => (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("input, button, a, label, select, .menu-grip")) return;
+    if (x.type === "heading") return setRenaming({ i, la: x.label_la, en: x.label_en });
+    const to = target(x);
+    if (to) void openPage(to);
+  };
   return (
     <>
       <p className="muted" style={{ marginTop: 0 }}>{t("menu.intro")}</p>
@@ -73,34 +96,26 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
       <p className="hint" style={{ marginTop: 0 }}>{t("menu.treeHint")}</p>
       <div className="panel" style={{ padding: 0 }}>
         {drag.list.map((x, i) => (
-          <div key={`${x.type}:${x.id}`} ref={drag.rowRef(x.id)} className={`menu-row${x.parent ? " sub" : ""}${drag.dragging(x.id) ? " dragging" : ""}`} style={{ opacity: x.on ? 1 : 0.6 }}>
-            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <div key={`${x.type}:${x.id}`} ref={drag.rowRef(x.id)} className={`menu-row${x.parent ? " sub" : ""}${drag.dragging(x.id) ? " dragging" : ""}${target(x) || x.type === "heading" ? " opens" : ""}`} style={{ opacity: x.on ? 1 : 0.6 }} onClick={rowClick(x, i)}>
+            <div className="row" style={{ gap: 8 }}>
               <span className="menu-grip" {...drag.grip(i)} aria-label={t("menu.drag")} title={t("menu.drag")}><GripVertical size={18} /></span>
               <label className="toggle" style={{ minWidth: 0 }}><input type="checkbox" checked={x.on} onChange={(e) => upd(i, { on: e.target.checked })} aria-label={t("menu.show")} /></label>
-              <input key={lang} className="input" style={{ flex: "1 1 180px" }} lang={lo} value={x[lk]} onChange={(e) => upd(i, { [lk]: e.target.value })} aria-label={`${t("menu.name")} ${LANG_NAME[lang]}`} placeholder={LANG_NAME[lang]} />
+              <span className={`menu-name${x[lk] ? "" : " muted"}`} lang={lo}>{x[lk] || (lang === "en" ? x.label_la : x.label_en) || x.id}</span>
               {x.type === "builtin"
                 ? <span className="badge muted">{t("menu.builtin")}</span>
                 : x.type === "heading"
-                  ? <><span className="badge">{t("menu.heading")}</span><button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label={t("menu.removeHeading")} title={t("menu.removeHeading")} onClick={() => setItems((xs) => removeItem(xs, i))}><Trash2 size={16} /></button></>
+                  ? <><span className="badge">{t("menu.heading")}</span><button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label={t("menu.removeHeading")} title={t("menu.removeHeading")} onClick={() => setItems((xs) => removeItem(xs, i))}><Trash2 size={16} /></button><button type="button" className="icon-btn menu-open" aria-label={`${t("menu.renameHeading")}: ${x[lk]}`} title={t("menu.renameHeading")} onClick={() => setRenaming({ i, la: x.label_la, en: x.label_en })}><ChevronRight size={20} /></button></>
                   : <span className="badge">{t(`menu.layout.${x.layout ?? "cards"}` as Key)}</span>}
               {x.type === "custom" && (
-                <>
-                  {saved.has(x.id) && <Link className="icon-btn" style={{ width: 36, height: 36 }} to={`/admin/content/p-${x.id}`} title={t("menu.manageItems")} aria-label={t("menu.manageItems")}><ExternalLink size={16} /></Link>}
-                  <button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label={t("menu.removePage")} title={t("menu.removePage")} onClick={() => void confirmDialog(t("menu.confirmRemove"), { danger: true }).then((ok) => ok && setItems((xs) => removeItem(xs, i)))}><Trash2 size={16} /></button>
-                </>
+                <button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label={t("menu.removePage")} title={t("menu.removePage")} onClick={() => void confirmDialog(t("menu.confirmRemove"), { danger: true }).then((ok) => ok && setItems((xs) => removeItem(xs, i)))}><Trash2 size={16} /></button>
+              )}
+              {x.type !== "heading" && (
+                target(x)
+                  ? <button type="button" className="icon-btn menu-open" aria-label={`${t("menu.open")}: ${x[lk] || x.id}`} title={t("menu.open")} onClick={() => void openPage(target(x)!)}><ChevronRight size={20} /></button>
+                  : <span className="icon-btn menu-open" aria-disabled="true" title={t("menu.saveFirst")} style={{ opacity: 0.35 }}><ChevronRight size={20} /></span>
               )}
             </div>
-            {x.type === "custom" && (
-              <div style={{ marginLeft: 80, marginTop: 6 }}>
-                <span className="muted mono" style={{ fontSize: 13 }}>/p/{x.id}</span>
-                {x.layout !== "text" && (
-                  <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => setOpen(open === x.id ? null : x.id)} aria-expanded={open === x.id}>
-                    {open === x.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t("menu.groups")} ({x.groups?.length ?? 0})
-                  </button>
-                )}
-                {open === x.id && <Groups item={x} onChange={(groups) => upd(i, { groups })} />}
-              </div>
-            )}
+            {x.type === "custom" && <div className="muted mono menu-addr">/p/{x.id}</div>}
           </div>
         ))}
       </div>
@@ -136,6 +151,13 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
         </div>
       )}
 
+      {renaming && (
+        <Modal small title={t("menu.renameHeading")} onClose={() => setRenaming(null)}
+          footer={<><button type="button" className="btn btn-ghost" onClick={() => setRenaming(null)}>{t("act.cancel")}</button><button type="button" className="btn btn-primary" disabled={!renaming.la.trim()} onClick={() => (upd(renaming.i, { label_la: renaming.la.trim(), label_en: renaming.en.trim() || renaming.la.trim() }), setRenaming(null))}>{t("dlg.ok")}</button></>}>
+          <BiField label={t("menu.name")} la={renaming.la} en={renaming.en} required autoFocus onChange={(l, v) => setRenaming({ ...renaming, [l]: v })} />
+          <p className="hint" style={{ marginBottom: 0 }}>{t("menu.renameHint")}</p>
+        </Modal>
+      )}
       {problem && <div style={{ marginTop: 16 }}><Alert tone="warn">{problem}</Alert></div>}
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 16, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
         <button type="button" className="btn btn-primary" disabled={busy || !!problem || !!adding} onClick={() => setReview(true)}>{busy ? t("act.saving") : t("act.save")}</button>
@@ -146,7 +168,8 @@ export function MenuEditor({ value, busy, onSave }: { value: MenuSettings; busy:
   );
 }
 
-function Groups({ item, onChange }: { item: MenuItem; onChange: (g: NonNullable<MenuItem["groups"]>) => void }) {
+/** The groups a custom page sorts its items into (edited in the page's own section, Website content). */
+export function Groups({ item, onChange }: { item: MenuItem; onChange: (g: NonNullable<MenuItem["groups"]>) => void }) {
   const g = item.groups ?? [];
   const set = (i: number, k: "id" | "name_la" | "name_en", v: string) => onChange(g.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const lang = useEditLang();

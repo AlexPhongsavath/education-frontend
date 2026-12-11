@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronRight, GripVertical, Info, MapPin, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/auth";
 import { Alert, errText, TextInput } from "../../components/form";
 import { ImagePicker } from "../../components/upload";
@@ -27,7 +28,11 @@ export function SettingsPage() {
   const tabs: { id: Tab; key: Key }[] = full
     ? [{ id: "site", key: "settings.tab.site" }, { id: "theme", key: "settings.tab.theme" }, { id: "menu", key: "settings.tab.menu" }, { id: "tracks", key: "settings.tab.tracks" }, { id: "pages", key: "settings.tab.pages" }]
     : [{ id: "pages", key: "settings.tab.pages" }];
-  const [tab, setTab] = useState<Tab>(tabs[0]!.id);
+  // ?tab=menu: coming back from a page opened in Menu & pages.
+  const [params, setParams] = useSearchParams();
+  const asked = tabs.find((x) => x.id === params.get("tab"))?.id;
+  const [tab, setTabState] = useState<Tab>(asked ?? tabs[0]!.id);
+  const setTab = (x: Tab) => (setTabState(x), setParams({ tab: x }, { replace: true }));
   const [lang, setLang] = useState<Lang>(getLocale() === "en" ? "en" : "la");
   if (q.isLoading) return <div className="page"><Loading rows={3} /></div>;
   if (q.isError || !q.data) return <div className="page"><ErrorState onRetry={() => void q.refetch()} /></div>;
@@ -47,7 +52,7 @@ export function SettingsPage() {
       {tab === "site" && <SiteForm value={q.data.site} />}
       {tab === "theme" && <ThemeForm site={q.data.site} theme={q.data.theme} />}
       {tab === "menu" && <MenuForm value={q.data.menu} />}
-      {tab === "pages" && <PagesForm home={q.data.home} about={q.data.about} />}
+      {tab === "pages" && <PagesForm home={q.data.home} />}
       {tab === "tracks" && <TracksForm value={q.data.tracks} residentsOn={residentsOn} />}
       </EditLangCtx.Provider>
     </div>
@@ -95,6 +100,17 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="panel" style={{ marginBottom: 20 }}><h2 style={{ fontSize: 18 }}>{title}</h2><div className="form-grid">{children}</div></section>;
 }
 
+/** A card that opens a page's own editor (its text moved there from this tab). */
+function PageLink({ to, icon: Icon, title }: { to: string; icon: LucideIcon; title: string }) {
+  return (
+    <Link to={to} className="section-card full">
+      <span className="section-card-icon" aria-hidden><Icon size={26} strokeWidth={1.75} /></span>
+      <span className="section-card-text"><b>{title}</b><span>{t("pageEd.movedHint")}</span></span>
+      <ChevronRight className="section-card-chev" size={20} aria-hidden />
+    </Link>
+  );
+}
+
 function SiteForm({ value }: { value: All["site"] }) {
   const [s, setS] = useState(value);
   const save = useSave("site");
@@ -105,16 +121,11 @@ function SiteForm({ value }: { value: All["site"] }) {
         <Pair label={t("settings.name")} la={f("name_la")} en={f("name_en")} />
         <Pair label={t("settings.short")} la={f("short_la")} en={f("short_en")} />
         <Pair label={t("settings.parent")} la={f("parent_la")} en={f("parent_en")} />
-        <Pair label={t("settings.address")} la={f("address_la")} en={f("address_en")} area rows={2} />
-        <TextInput label={t("settings.phone")} value={s.phone} onChange={(e) => setS({ ...s, phone: e.target.value })} type="tel" />
-        <TextInput label={t("settings.email")} value={s.email} onChange={(e) => setS({ ...s, email: e.target.value })} type="email" />
-        <TextInput label={t("settings.facebook")} value={s.facebook} onChange={(e) => setS({ ...s, facebook: e.target.value })} placeholder="https://facebook.com/…" />
-        <TextInput label={t("settings.youtube")} value={s.youtube} onChange={(e) => setS({ ...s, youtube: e.target.value })} placeholder="https://youtube.com/@…" />
-        <div className="full"><TextInput label={t("settings.map")} hint={t("settings.mapHint")} value={s.map_embed_url} onChange={(e) => setS({ ...s, map_embed_url: e.target.value })} placeholder="https://www.google.com/maps/embed?pb=…" /></div>
         <Pair label={t("settings.footer")} la={f("footer_la")} en={f("footer_en")} />
+        <PageLink to="/admin/pages/contact" icon={MapPin} title={t("pageEd.openContact")} />
         <SaveBar busy={save.isPending} onSave={() => save.mutate(s)} review={() => [
           rf(t("settings.name"), f("name_la"), f("name_en")), rf(t("settings.short"), f("short_la"), f("short_en")), rf(t("settings.parent"), f("parent_la"), f("parent_en")),
-          rf(t("settings.address"), f("address_la"), f("address_en"), true), rf(t("settings.footer"), f("footer_la"), f("footer_en")),
+          rf(t("settings.footer"), f("footer_la"), f("footer_en")),
         ]} />
       </Section>
     </>
@@ -213,13 +224,10 @@ function ThemeForm({ site, theme }: { site: All["site"]; theme: All["theme"] }) 
   );
 }
 
-function PagesForm({ home, about }: { home: All["home"]; about: Record<string, string> }) {
+function PagesForm({ home }: { home: All["home"] }) {
   const [h, setH] = useState(home);
-  const [a, setA] = useState(about);
   const saveHome = useSave("home");
-  const saveAbout = useSave("about");
   const hf = (k: "intro_title_la" | "intro_title_en" | "intro_la" | "intro_en") => [h[k], (v: string) => setH((x) => ({ ...x, [k]: v }))] as [string, (v: string) => void];
-  const af = (k: string) => [a[k] ?? "", (v: string) => setA((x) => ({ ...x, [k]: v }))] as [string, (v: string) => void];
   const lang = useEditLang();
   const setCounter = (i: number, k: "label_la" | "label_en" | "value", v: string) => setH((x) => ({ ...x, counters: x.counters.map((c, j) => (j === i ? { ...c, [k]: v } : c)) }));
   return (
@@ -244,11 +252,7 @@ function PagesForm({ home, about }: { home: All["home"]; about: Record<string, s
         ]} />
       </Section>
       <Section title={t("nav.about")}>
-        <Pair label={t("settings.history")} la={af("history_la")} en={af("history_en")} area rows={5} />
-        <Pair label={t("settings.vision")} la={af("vision_la")} en={af("vision_en")} area rows={2} />
-        <Pair label={t("settings.mission")} la={af("mission_la")} en={af("mission_en")} area rows={3} />
-        <Pair label={t("settings.curriculum")} la={af("curriculum_la")} en={af("curriculum_en")} area rows={4} />
-        <SaveBar busy={saveAbout.isPending} onSave={() => saveAbout.mutate(a)} review={() => (["history", "vision", "mission", "curriculum"] as const).map((k) => rf(t(`settings.${k}`), af(`${k}_la`), af(`${k}_en`), true))} />
+        <PageLink to="/admin/pages/about" icon={Info} title={t("pageEd.openAbout")} />
       </Section>
     </>
   );

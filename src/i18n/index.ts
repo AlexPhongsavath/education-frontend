@@ -12,6 +12,9 @@ export function t(key: Key, vars?: Vars): string {
   return vars ? text.replace(/\{(\w+)\}/g, (w, n: string) => (n in vars ? String(vars[n]) : w)) : text;
 }
 
+/** A text in a given language, whatever the screen language (editor previews of one language). */
+export const tIn = (lang: "la" | "en", key: Key): string => (lang === "la" ? lo[key] : en[key]) || en[key] || key;
+
 /** Picks the Lao or English field of bilingual data: L(post, "title") → post.title_la / post.title_en. */
 export function L<T extends object>(obj: T | null | undefined, field: string): string {
   if (!obj) return "";
